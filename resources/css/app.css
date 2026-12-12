@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== FullCalendar : style ENSET ===== */
+.fc {
+    --fc-border-color: #e2e8f0;
+    --fc-button-bg-color: #1e2d8a;
+    --fc-button-border-color: #1e2d8a;
+    --fc-button-hover-bg-color: #16226b;
+    --fc-button-hover-border-color: #16226b;
+    --fc-button-active-bg-color: #16226b;
+    --fc-button-active-border-color: #16226b;
+    --fc-today-bg-color: #eef4ff;
+    --fc-page-bg-color: #ffffff;
+    --fc-list-event-hover-bg-color: #f1f5f9;
+}
+
+.fc .fc-toolbar-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #0f172a;
+    text-transform: capitalize;
+}
+
+.fc .fc-button {
+    font-size: 0.8125rem;
+    border-radius: 0.5rem;
+    text-transform: capitalize;
+    box-shadow: none !important;
+}
+
+.fc .fc-col-header-cell-cushion {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #64748b;
+    text-transform: capitalize;
+    padding: 8px;
+}
+
+.fc .fc-daygrid-day-number {
+    font-size: 0.75rem;
+    color: #475569;
+}
+
+.fc .fc-event {
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 1px 4px;
+    font-size: 0.75rem;
+}
