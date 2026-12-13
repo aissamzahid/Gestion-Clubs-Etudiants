@@ -28,7 +28,9 @@ class ProfileTest extends TestCase
         $response = $this
             ->actingAs($user)
             ->patch('/profile', [
-                'name' => 'Test User',
+                'prenom' => 'Abdessamad',
+                'nom' => 'Karkouri',
+                'telephone' => '0661000011',
                 'email' => 'test@example.com',
             ]);
 
@@ -38,9 +40,14 @@ class ProfileTest extends TestCase
 
         $user->refresh();
 
-        $this->assertSame('Test User', $user->name);
+        $this->assertSame('Abdessamad Karkouri', $user->name);
+        $this->assertSame('0661000011', $user->telephone);
         $this->assertSame('test@example.com', $user->email);
         $this->assertNull($user->email_verified_at);
+        $this->assertDatabaseHas('journal_audit', [
+            'utilisateur_id' => $user->id,
+            'action' => 'PROFIL_MODIFIE',
+        ]);
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void

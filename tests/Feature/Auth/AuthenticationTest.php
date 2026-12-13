@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\JournalAudit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,7 +20,9 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'derniere_connexion' => null,
+        ]);
 
         $response = $this->post('/login', [
             'email' => $user->email,
@@ -28,6 +31,13 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+
+        $user->refresh();
+        $this->assertNotNull($user->derniere_connexion);
+        $this->assertDatabaseHas('journal_audit', [
+            'utilisateur_id' => $user->id,
+            'action' => 'CONNEXION_REUSSIE',
+        ]);
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
@@ -40,9 +50,30 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertGuest();
+        $this->assertDatabaseHas('journal_audit', [
+            'utilisateur_id' => $user->id,
+            'action' => 'CONNEXION_ECHOUEE',
+        ]);
     }
 
-    public function test_users_can_logout(): void
+    public function test_inactive_users_can_not_authenticate(): void
+    {
+        $user = User::factory()->inactive()->create();
+
+        $response = $this->from('/login')->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('email');
+        $this->assertDatabaseHas('journal_audit', [
+            'utilisateur_id' => $user->id,
+            'action' => 'CONNEXION_BLOQUEE_INACTIF',
+        ]);
+    }
+
+    public function test_users_can_logout_and_audit_log_is_recorded(): void
     {
         $user = User::factory()->create();
 
@@ -50,5 +81,10 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/');
+        $this->assertTrue(
+            JournalAudit::where('utilisateur_id', $user->id)
+                ->where('action', 'DECONNEXION')
+                ->exists()
+        );
     }
 }
