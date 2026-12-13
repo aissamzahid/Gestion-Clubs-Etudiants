@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\JournalAudit;
+use App\Support\AuditLogger;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,36 +15,73 @@ use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    /**
-     * Display the user's profile form.
-     */
     public function edit(Request $request): Response
     {
+        $user = $request->user();
+        $user->loadMissing('role.permissions');
+
+        $recentLogs = JournalAudit::where('utilisateur_id', $user->id)
+            ->latest('created_at')
+            ->limit(10)
+            ->get(['id', 'action', 'table_cible', 'details', 'adresse_ip', 'created_at']);
+
         return Inertia::render('Profile/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
+            'roleDetails' => $user->role ? [
+                'code' => $user->role->code,
+                'libelle' => $user->role->libelle,
+                'description' => $user->role->description,
+                'permissions' => $user->role->permissions->map(fn ($p) => [
+                    'code' => $p->code,
+                    'module' => $p->module,
+                    'description' => $p->description,
+                ])->values(),
+            ] : null,
+            'recentLogs' => $recentLogs,
         ]);
     }
 
-    /**
-     * Update the user's profile information.
-     */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $validated = $request->validated();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $nom = $validated['nom'] ?? null;
+        $prenom = $validated['prenom'] ?? null;
+
+        if (($nom === null || $prenom === null) && ! empty($validated['name'])) {
+            $parts = preg_split('/\s+/', trim((string) $validated['name']), 2);
+            $prenom ??= $parts[0];
+            $nom ??= $parts[1] ?? $parts[0];
         }
 
-        $request->user()->save();
+        $user->fill([
+            'nom' => $nom ?? $user->nom,
+            'prenom' => $prenom ?? $user->prenom,
+            'email' => $validated['email'],
+            'telephone' => array_key_exists('telephone', $validated) ? $validated['telephone'] : $user->telephone,
+            'photo_url' => array_key_exists('photo_url', $validated) ? $validated['photo_url'] : $user->photo_url,
+        ]);
 
-        return Redirect::route('profile.edit');
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
+        }
+
+        $user->save();
+
+        AuditLogger::log(
+            action: 'PROFIL_MODIFIE',
+            tableCible: 'utilisateurs',
+            enregistrementId: $user->id,
+            details: "Mise à jour du profil ({$user->email})",
+            utilisateurId: $user->id,
+            request: $request
+        );
+
+        return Redirect::route('profile.edit')->with('success', 'Profil mis à jour avec succès.');
     }
 
-    /**
-     * Delete the user's account.
-     */
     public function destroy(Request $request): RedirectResponse
     {
         $request->validate([
@@ -50,6 +89,15 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        AuditLogger::log(
+            action: 'COMPTE_SUPPRIME',
+            tableCible: 'utilisateurs',
+            enregistrementId: $user->id,
+            details: "Suppression du compte {$user->email}",
+            utilisateurId: $user->id,
+            request: $request
+        );
 
         Auth::logout();
 

@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import GuestLayout from '@/Layouts/GuestLayout';
-import { UserPlus, User, Mail, KeyRound, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { UserPlus, User, Mail, Phone, KeyRound, Eye, EyeOff, ArrowRight } from 'lucide-react';
 
 export default function Register() {
     const [showPassword, setShowPassword] = useState(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
-        name: '',
+        prenom: '',
+        nom: '',
+        telephone: '',
         email: '',
         password: '',
         password_confirmation: '',
@@ -34,30 +36,52 @@ export default function Register() {
             <div className="mb-6">
                 <h2 className="text-2xl font-bold text-slate-900">Créer un compte</h2>
                 <p className="text-xs text-slate-500 mt-1">
-                    Rejoignez le portail parauniversitaire ENSET.
+                    Inscription étudiant au portail parauniversitaire ENSET.
                 </p>
             </div>
 
-            <form onSubmit={submit} className="space-y-4">
-                <div>
-                    <div className="relative">
-                        <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                            id="name"
-                            type="text"
-                            name="name"
-                            value={data.name}
-                            autoComplete="name"
-                            autoFocus
-                            onChange={(e) => setData('name', e.target.value)}
-                            placeholder="Nom complet"
-                            className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#E1A624] focus:ring-1 focus:ring-[#E1A624] transition"
-                            required
-                        />
+            <form onSubmit={submit} className="space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <div className="relative">
+                            <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <input
+                                id="prenom"
+                                type="text"
+                                name="prenom"
+                                value={data.prenom}
+                                autoComplete="given-name"
+                                autoFocus
+                                onChange={(e) => setData('prenom', e.target.value)}
+                                placeholder="Prénom"
+                                className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#E1A624] focus:ring-1 focus:ring-[#E1A624] transition"
+                                required
+                            />
+                        </div>
+                        {errors.prenom && (
+                            <p className="mt-1 text-xs text-rose-600 font-medium">{errors.prenom}</p>
+                        )}
                     </div>
-                    {errors.name && (
-                        <p className="mt-1.5 text-xs text-rose-600 font-medium">{errors.name}</p>
-                    )}
+
+                    <div>
+                        <div className="relative">
+                            <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <input
+                                id="nom"
+                                type="text"
+                                name="nom"
+                                value={data.nom}
+                                autoComplete="family-name"
+                                onChange={(e) => setData('nom', e.target.value)}
+                                placeholder="Nom"
+                                className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#E1A624] focus:ring-1 focus:ring-[#E1A624] transition"
+                                required
+                            />
+                        </div>
+                        {errors.nom && (
+                            <p className="mt-1 text-xs text-rose-600 font-medium">{errors.nom}</p>
+                        )}
+                    </div>
                 </div>
 
                 <div>
@@ -76,7 +100,26 @@ export default function Register() {
                         />
                     </div>
                     {errors.email && (
-                        <p className="mt-1.5 text-xs text-rose-600 font-medium">{errors.email}</p>
+                        <p className="mt-1 text-xs text-rose-600 font-medium">{errors.email}</p>
+                    )}
+                </div>
+
+                <div>
+                    <div className="relative">
+                        <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                            id="telephone"
+                            type="text"
+                            name="telephone"
+                            value={data.telephone}
+                            autoComplete="tel"
+                            onChange={(e) => setData('telephone', e.target.value)}
+                            placeholder="Téléphone (optionnel)"
+                            className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#E1A624] focus:ring-1 focus:ring-[#E1A624] transition"
+                        />
+                    </div>
+                    {errors.telephone && (
+                        <p className="mt-1 text-xs text-rose-600 font-medium">{errors.telephone}</p>
                     )}
                 </div>
 
@@ -107,7 +150,7 @@ export default function Register() {
                         </button>
                     </div>
                     {errors.password && (
-                        <p className="mt-1.5 text-xs text-rose-600 font-medium">{errors.password}</p>
+                        <p className="mt-1 text-xs text-rose-600 font-medium">{errors.password}</p>
                     )}
                 </div>
 
@@ -127,7 +170,7 @@ export default function Register() {
                         />
                     </div>
                     {errors.password_confirmation && (
-                        <p className="mt-1.5 text-xs text-rose-600 font-medium">
+                        <p className="mt-1 text-xs text-rose-600 font-medium">
                             {errors.password_confirmation}
                         </p>
                     )}

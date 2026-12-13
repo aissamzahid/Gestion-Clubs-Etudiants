@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -10,9 +11,6 @@ use Illuminate\Validation\Rules\Password;
 
 class PasswordController extends Controller
 {
-    /**
-     * Update the user's password.
-     */
     public function update(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -20,10 +18,20 @@ class PasswordController extends Controller
             'password' => ['required', Password::defaults(), 'confirmed'],
         ]);
 
-        $request->user()->update([
-            'password' => Hash::make($validated['password']),
+        $user = $request->user();
+        $user->update([
+            'mot_de_passe' => Hash::make($validated['password']),
         ]);
 
-        return back();
+        AuditLogger::log(
+            action: 'MOT_DE_PASSE_MODIFIE',
+            tableCible: 'utilisateurs',
+            enregistrementId: $user->id,
+            details: 'Modification du mot de passe depuis le profil.',
+            utilisateurId: $user->id,
+            request: $request
+        );
+
+        return back()->with('success', 'Mot de passe mis à jour avec succès.');
     }
 }

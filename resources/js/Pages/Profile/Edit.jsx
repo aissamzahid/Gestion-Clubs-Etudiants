@@ -1,71 +1,43 @@
-import React, { useState, useEffect } from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import React from 'react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
-import { User, Mail, ShieldCheck, KeyRound, Check, Camera } from 'lucide-react';
+import { User, ShieldCheck, KeyRound, Clock, ScrollText } from 'lucide-react';
 
-export default function Edit() {
+export default function Edit({ roleDetails, recentLogs = [] }) {
     const { auth } = usePage().props;
+    const user = auth?.user;
 
-    // Récupère le rôle simulé (même logique que le sélecteur DEV) ou celui de Laravel
-    const [roleActuel, setRoleActuel] = useState('etudiant');
+    const profileForm = useForm({
+        prenom: user?.prenom || '',
+        nom: user?.nom || '',
+        email: user?.email || '',
+        telephone: user?.telephone || '',
+    });
 
-    useEffect(() => {
-        const savedRole = localStorage.getItem('enset_dev_role') || auth?.user?.role || 'etudiant';
-        setRoleActuel(savedRole);
-    }, [auth]);
+    const passwordForm = useForm({
+        current_password: '',
+        password: '',
+        password_confirmation: '',
+    });
 
-    // Rôles ayant un profil étudiant (table `etudiants`)
-    const estProfilEtudiant = ['etudiant', 'president', 'ade'].includes(roleActuel);
-
-    const LIBELLES_ROLES = {
-        etudiant: 'Étudiant ENSET',
-        president: 'Président de Club',
-        ade: 'Membre Bureau ADE',
-        parrain: 'Enseignant Parrain',
-        administration: 'Personnel Administration',
-        vie_estudiantine: 'Responsable Vie Estudiantine',
-    };
-
-    // Champs communs (table `users`)
-    const [nom, setNom] = useState(auth?.user?.name || 'Salma BEN LAMGHAR');
-    const [email, setEmail] = useState(auth?.user?.email || 'salma.benlamghar@enset-media.ac.ma');
-    const [telephone, setTelephone] = useState('06 12 34 56 78');
-    const [photoPreview, setPhotoPreview] = useState(null);
-    const [photoFichier, setPhotoFichier] = useState(null);
-
-    // Champs spécifiques si profil étudiant (table `etudiants`)
-    const [codeApogee, setCodeApogee] = useState('21004589');
-    const [filiere, setFiliere] = useState('GLSID');
-    const [niveau, setNiveau] = useState('2ème année Cycle Ingénieur');
-
-    const [ancienMdp, setAncienMdp] = useState('');
-    const [nouveauMdp, setNouveauMdp] = useState('');
-    const [messageSucces, setMessageSucces] = useState('');
-
-    const handlePhotoChange = (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        setPhotoFichier(file);
-        setPhotoPreview(URL.createObjectURL(file));
-    };
-
-    const sauvegarderProfil = (e) => {
+    const submitProfile = (e) => {
         e.preventDefault();
-        setMessageSucces('Vos informations de profil ont été mises à jour.');
-        setTimeout(() => setMessageSucces(''), 3000);
+        profileForm.patch(route('profile.update'), {
+            preserveScroll: true,
+        });
     };
 
-    const changerMotDePasse = (e) => {
+    const submitPassword = (e) => {
         e.preventDefault();
-        if (!ancienMdp || !nouveauMdp) return;
-        setAncienMdp('');
-        setNouveauMdp('');
-        setMessageSucces('Votre mot de passe a été modifié avec succès.');
-        setTimeout(() => setMessageSucces(''), 3000);
+        passwordForm.put(route('password.update'), {
+            preserveScroll: true,
+            onSuccess: () => passwordForm.reset(),
+        });
     };
 
-    const initiales = nom
+    const initiales = (user?.name || 'U')
         .split(' ')
+        .filter(Boolean)
         .map((n) => n[0])
         .join('')
         .substring(0, 2)
@@ -74,207 +46,139 @@ export default function Edit() {
     return (
         <AppLayout
             title="Mon Profil"
-            breadcrumbs={[
-                { label: 'Navigation Générale' },
-                { label: 'Mon Profil' },
-            ]}
+            breadcrumbs={[{ label: 'Mon Profil & Sécurité' }]}
         >
             <Head title="Mon Profil — ENSET" />
 
-            {/* En-tête */}
-            <div className="mb-6">
-                <h1 className="text-2xl font-bold text-slate-900">
-                    Mon Profil Utilisateur
-                </h1>
-                <p className="text-sm text-slate-500 mt-1">
-                    Consultez et mettez à jour vos informations personnelles et vos paramètres de sécurité.
-                </p>
-            </div>
-
-            {messageSucces && (
-                <div className="mb-6 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-                    <Check className="w-4 h-4" />
-                    <span>{messageSucces}</span>
+            {/* Carte d'en-tête profil */}
+            <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6 flex flex-col sm:flex-row sm:items-center gap-5">
+                <div
+                    style={{ backgroundColor: '#1E293B' }}
+                    className="w-20 h-20 rounded-2xl text-white font-bold text-2xl flex items-center justify-center shrink-0"
+                >
+                    {initiales}
                 </div>
-            )}
 
-            {/* Carte d'identité ENSET */}
-            <div className="bg-white rounded-xl border border-slate-200 p-5 mb-6 flex flex-col sm:flex-row items-center gap-4">
-                {photoPreview ? (
-                    <img
-                        src={photoPreview}
-                        alt={nom}
-                        className="w-16 h-16 rounded-full object-cover border-2 border-slate-200 shrink-0"
-                    />
-                ) : (
-                    <div
-                        style={{ backgroundColor: '#1E293B' }}
-                        className="w-16 h-16 rounded-full text-white font-bold text-lg flex items-center justify-center shrink-0"
-                    >
-                        {initiales}
+                <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <h1 className="text-xl font-bold text-slate-900">
+                            {user?.name}
+                        </h1>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            {roleDetails?.libelle || user?.role?.libelle}
+                        </span>
                     </div>
-                )}
 
-                <div className="text-center sm:text-left">
-                    <h2 className="text-lg font-bold text-slate-900">{nom}</h2>
-                    <p className="text-xs text-slate-500 flex items-center justify-center sm:justify-start gap-1.5 mt-0.5">
-                        <Mail className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{email}</span>
-                    </p>
-                    <span
-                        style={{ backgroundColor: 'rgba(225, 166, 36, 0.15)', color: '#E1A624' }}
-                        className="inline-flex items-center gap-1 mt-2 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                    >
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>{LIBELLES_ROLES[roleActuel] || 'Compte ENSET vérifié'}</span>
-                    </span>
+                    <p className="text-sm text-slate-500 mt-1">{user?.email}</p>
+
+                    {user?.derniere_connexion && (
+                        <p className="inline-flex items-center gap-1.5 text-xs text-slate-400 mt-1.5">
+                            <Clock className="w-3.5 h-3.5" />
+                            Dernière connexion : {new Date(user.derniere_connexion).toLocaleString('fr-FR')}
+                        </p>
+                    )}
                 </div>
             </div>
 
-            {/* Grille 2 colonnes : Informations personnelles & Sécurité */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Formulaire Informations personnelles */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                {/* Informations personnelles */}
                 <form
-                    onSubmit={sauvegarderProfil}
+                    onSubmit={submitProfile}
                     className="bg-white rounded-xl border border-slate-200 p-5 space-y-4"
                 >
                     <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
                         <User className="w-4 h-4 text-blue-600" />
                         <h3 className="text-sm font-bold text-slate-900">
-                            Informations du compte
+                            Informations personnelles
                         </h3>
                     </div>
 
-                    {/* Champ Photo de profil (pour le trombinoscope & profil) */}
-                    <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Photo de profil (JPG, PNG)
-                        </label>
-                        <label className="flex items-center justify-between px-3.5 py-2 text-xs border border-dashed border-slate-300 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 cursor-pointer transition">
-                            <span className="flex items-center gap-2 truncate">
-                                <Camera className="w-4 h-4 text-slate-500 shrink-0" />
-                                <span className="truncate">
-                                    {photoFichier ? photoFichier.name : 'Choisir une image depuis votre appareil...'}
-                                </span>
-                            </span>
-                            <span
-                                style={{ color: '#E1A624' }}
-                                className="font-semibold shrink-0 ml-2"
-                            >
-                                Parcourir
-                            </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-xs font-medium text-slate-700 mb-1">
+                                Prénom
+                            </label>
                             <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handlePhotoChange}
-                                className="hidden"
+                                type="text"
+                                value={profileForm.data.prenom}
+                                onChange={(e) => profileForm.setData('prenom', e.target.value)}
+                                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                                required
                             />
-                        </label>
+                            {profileForm.errors.prenom && (
+                                <p className="mt-1 text-xs text-rose-600">{profileForm.errors.prenom}</p>
+                            )}
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-medium text-slate-700 mb-1">
+                                Nom
+                            </label>
+                            <input
+                                type="text"
+                                value={profileForm.data.nom}
+                                onChange={(e) => profileForm.setData('nom', e.target.value)}
+                                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                                required
+                            />
+                            {profileForm.errors.nom && (
+                                <p className="mt-1 text-xs text-rose-600">{profileForm.errors.nom}</p>
+                            )}
+                        </div>
                     </div>
 
-                    <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Nom complet
-                        </label>
-                        <input
-                            type="text"
-                            value={nom}
-                            onChange={(e) => setNom(e.target.value)}
-                            className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                        />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-xs font-medium text-slate-700 mb-1">
+                                Adresse e-mail
+                            </label>
+                            <input
+                                type="email"
+                                value={profileForm.data.email}
+                                onChange={(e) => profileForm.setData('email', e.target.value)}
+                                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                                required
+                            />
+                            {profileForm.errors.email && (
+                                <p className="mt-1 text-xs text-rose-600">{profileForm.errors.email}</p>
+                            )}
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-medium text-slate-700 mb-1">
+                                Téléphone
+                            </label>
+                            <input
+                                type="text"
+                                value={profileForm.data.telephone}
+                                onChange={(e) => profileForm.setData('telephone', e.target.value)}
+                                placeholder="06..."
+                                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                            />
+                            {profileForm.errors.telephone && (
+                                <p className="mt-1 text-xs text-rose-600">{profileForm.errors.telephone}</p>
+                            )}
+                        </div>
                     </div>
-
-                    <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Adresse e-mail institutionnelle
-                        </label>
-                        <input
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Téléphone
-                        </label>
-                        <input
-                            type="text"
-                            value={telephone}
-                            onChange={(e) => setTelephone(e.target.value)}
-                            className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                        />
-                    </div>
-
-                    {/* Champs affichés uniquement pour les rôles étudiants */}
-                    {estProfilEtudiant && (
-                        <>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                                        Code Apogée
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={codeApogee}
-                                        onChange={(e) => setCodeApogee(e.target.value)}
-                                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 text-slate-700 focus:outline-none focus:border-blue-500"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                                        Filière
-                                    </label>
-                                    <select
-                                        value={filiere}
-                                        onChange={(e) => setFiliere(e.target.value)}
-                                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500"
-                                    >
-                                        <option value="GLSID">GLSID (Génie Logiciel)</option>
-                                        <option value="BDCC">BDCC (Big Data & Cloud)</option>
-                                        <option value="GECSI">GECSI (Génie Électrique)</option>
-                                        <option value="GIL">GIL (Génie Industriel)</option>
-                                        <option value="GMSI">GMSI (Génie Mécanique)</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-1">
-                                    Niveau d’études
-                                </label>
-                                <select
-                                    value={niveau}
-                                    onChange={(e) => setNiveau(e.target.value)}
-                                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500"
-                                >
-                                    <option value="1ère année Cycle Ingénieur">1ère année Cycle Ingénieur</option>
-                                    <option value="2ème année Cycle Ingénieur">2ème année Cycle Ingénieur</option>
-                                    <option value="3ème année Cycle Ingénieur">3ème année Cycle Ingénieur</option>
-                                </select>
-                            </div>
-                        </>
-                    )}
 
                     <div className="pt-2 flex justify-end">
                         <button
                             type="submit"
+                            disabled={profileForm.processing}
                             style={{ backgroundColor: '#1E293B' }}
                             onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#E1A624')}
                             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#1E293B')}
-                            className="px-4 py-2 rounded-xl text-white text-xs font-semibold transition cursor-pointer"
+                            className="px-4 py-2 rounded-xl text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                         >
                             Enregistrer les modifications
                         </button>
                     </div>
                 </form>
 
-                {/* Formulaire Mot de passe */}
+                {/* Sécurité & Mot de passe */}
                 <form
-                    onSubmit={changerMotDePasse}
+                    onSubmit={submitPassword}
                     className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 flex flex-col justify-between"
                 >
                     <div className="space-y-4">
@@ -291,39 +195,122 @@ export default function Edit() {
                             </label>
                             <input
                                 type="password"
-                                value={ancienMdp}
-                                onChange={(e) => setAncienMdp(e.target.value)}
+                                value={passwordForm.data.current_password}
+                                onChange={(e) => passwordForm.setData('current_password', e.target.value)}
                                 placeholder="••••••••"
                                 className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                                required
                             />
+                            {passwordForm.errors.current_password && (
+                                <p className="mt-1 text-xs text-rose-600">{passwordForm.errors.current_password}</p>
+                            )}
                         </div>
 
-                        <div>
-                            <label className="block text-xs font-medium text-slate-700 mb-1">
-                                Nouveau mot de passe
-                            </label>
-                            <input
-                                type="password"
-                                value={nouveauMdp}
-                                onChange={(e) => setNouveauMdp(e.target.value)}
-                                placeholder="Minimum 8 caractères"
-                                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                            />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Nouveau mot de passe
+                                </label>
+                                <input
+                                    type="password"
+                                    value={passwordForm.data.password}
+                                    onChange={(e) => passwordForm.setData('password', e.target.value)}
+                                    placeholder="Minimum 8 caractères"
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                                    required
+                                />
+                                {passwordForm.errors.password && (
+                                    <p className="mt-1 text-xs text-rose-600">{passwordForm.errors.password}</p>
+                                )}
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Confirmer
+                                </label>
+                                <input
+                                    type="password"
+                                    value={passwordForm.data.password_confirmation}
+                                    onChange={(e) => passwordForm.setData('password_confirmation', e.target.value)}
+                                    placeholder="••••••••"
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                                    required
+                                />
+                            </div>
                         </div>
                     </div>
 
                     <div className="pt-2 flex justify-end">
                         <button
                             type="submit"
+                            disabled={passwordForm.processing}
                             style={{ backgroundColor: '#1E293B' }}
                             onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#E1A624')}
                             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#1E293B')}
-                            className="px-4 py-2 rounded-xl text-white text-xs font-semibold transition cursor-pointer"
+                            className="px-4 py-2 rounded-xl text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                         >
                             Mettre à jour le mot de passe
                         </button>
                     </div>
                 </form>
+            </div>
+
+            {/* Rôle, Permissions & Activité récente */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-xl border border-slate-200 p-5">
+                    <div className="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100">
+                        <ShieldCheck className="w-4 h-4 text-amber-600" />
+                        <h3 className="text-sm font-bold text-slate-900">
+                            Mes permissions ({roleDetails?.permissions?.length || 0})
+                        </h3>
+                    </div>
+                    <p className="text-xs text-slate-500 mb-3">
+                        {roleDetails?.description}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        {(roleDetails?.permissions || []).map((perm) => (
+                            <span
+                                key={perm.code}
+                                title={perm.description}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700"
+                            >
+                                <span className="text-[10px] font-bold text-amber-700">{perm.module}</span>
+                                <span>{perm.code}</span>
+                            </span>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-slate-200 p-5">
+                    <div className="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100">
+                        <ScrollText className="w-4 h-4 text-blue-600" />
+                        <h3 className="text-sm font-bold text-slate-900">
+                            Historique récent de mon compte
+                        </h3>
+                    </div>
+                    {recentLogs.length === 0 ? (
+                        <p className="text-xs text-slate-500">Aucune action enregistrée récemment.</p>
+                    ) : (
+                        <div className="space-y-2 max-h-56 overflow-y-auto">
+                            {recentLogs.map((log) => (
+                                <div
+                                    key={log.id}
+                                    className="flex items-start justify-between gap-3 py-2 border-b border-slate-100 last:border-0 text-xs"
+                                >
+                                    <div>
+                                        <span className="font-semibold text-slate-800">{log.action}</span>
+                                        {log.details && (
+                                            <p className="text-slate-500 text-[11px] mt-0.5">{log.details}</p>
+                                        )}
+                                    </div>
+                                    <span className="text-[11px] text-slate-400 shrink-0">
+                                        {log.created_at ? new Date(log.created_at).toLocaleString('fr-FR') : ''}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
             </div>
         </AppLayout>
     );

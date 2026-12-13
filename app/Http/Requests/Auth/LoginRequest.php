@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
+use App\Support\AuditLogger;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,17 +14,12 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -34,28 +31,69 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
-     *
      * @throws ValidationException
      */
     public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $email = Str::lower((string) $this->string('email'));
+
+        if (! Auth::attempt(['email' => $email, 'password' => $this->input('password')], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
+
+            $existing = User::where('email', $email)->first();
+            AuditLogger::log(
+                action: 'CONNEXION_ECHOUEE',
+                tableCible: 'utilisateurs',
+                enregistrementId: $existing?->id,
+                details: "Tentative de connexion échouée pour {$email}",
+                utilisateurId: $existing?->id,
+                request: $this
+            );
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
             ]);
         }
 
+        /** @var User $user */
+        $user = Auth::user();
+
+        if (! $user->isActive()) {
+            AuditLogger::log(
+                action: 'CONNEXION_BLOQUEE_INACTIF',
+                tableCible: 'utilisateurs',
+                enregistrementId: $user->id,
+                details: "Tentative de connexion refusée (compte désactivé) pour {$user->email}",
+                utilisateurId: $user->id,
+                request: $this
+            );
+
+            Auth::guard('web')->logout();
+
+            throw ValidationException::withMessages([
+                'email' => 'Votre compte est désactivé. Veuillez contacter l\'administrateur.',
+            ]);
+        }
+
+        $user->forceFill([
+            'derniere_connexion' => now(),
+        ])->save();
+
+        AuditLogger::log(
+            action: 'CONNEXION_REUSSIE',
+            tableCible: 'utilisateurs',
+            enregistrementId: $user->id,
+            details: "Connexion réussie ({$user->role_code})",
+            utilisateurId: $user->id,
+            request: $this
+        );
+
         RateLimiter::clear($this->throttleKey());
     }
 
     /**
-     * Ensure the login request is not rate limited.
-     *
      * @throws ValidationException
      */
     public function ensureIsNotRateLimited(): void
@@ -76,9 +114,6 @@ class LoginRequest extends FormRequest
         ]);
     }
 
-    /**
-     * Get the rate limiting throttle key for the request.
-     */
     public function throttleKey(): string
     {
         return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());

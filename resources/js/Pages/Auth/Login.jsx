@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import GuestLayout from '@/Layouts/GuestLayout';
-import { Lock, Mail, KeyRound, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Lock, Mail, KeyRound, Eye, EyeOff, ArrowRight, Users } from 'lucide-react';
 
-export default function Login({ status, canResetPassword }) {
+export default function Login({ status, canResetPassword, demoAccounts = [] }) {
     const [showPassword, setShowPassword] = useState(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -16,6 +16,14 @@ export default function Login({ status, canResetPassword }) {
         e.preventDefault();
         post(route('login'), {
             onFinish: () => reset('password'),
+        });
+    };
+
+    const fillDemoAccount = (email) => {
+        setData({
+            ...data,
+            email,
+            password: 'password',
         });
     };
 
@@ -34,7 +42,7 @@ export default function Login({ status, canResetPassword }) {
             <div className="mb-6">
                 <h2 className="text-2xl font-bold text-slate-900">Bon retour</h2>
                 <p className="text-xs text-slate-500 mt-1">
-                    Connectez-vous à votre espace.
+                    Connectez-vous à votre espace selon votre profil ENSET.
                 </p>
             </div>
 
@@ -147,6 +155,38 @@ export default function Login({ status, canResetPassword }) {
                     </Link>
                 </p>
             </form>
+
+            {/* Comptes de démonstration cliquables (soutenance / développement) */}
+            {demoAccounts.length > 0 && (
+                <div className="mt-6 pt-5 border-t border-slate-200">
+                    <div className="flex items-center justify-between mb-2.5">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                            <Users className="w-3.5 h-3.5 text-[#B47B0E]" />
+                            Comptes de démonstration
+                        </span>
+                        <span className="text-[10px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                            mdp: password
+                        </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
+                        {demoAccounts.map((acc) => (
+                            <button
+                                key={acc.email}
+                                type="button"
+                                onClick={() => fillDemoAccount(acc.email)}
+                                className="text-left px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-amber-50 hover:border-[#E1A624]/60 transition cursor-pointer"
+                            >
+                                <p className="text-[11px] font-bold text-slate-800 truncate">
+                                    {acc.role_code}
+                                </p>
+                                <p className="text-[10px] text-slate-500 truncate">
+                                    {acc.name} · {acc.email}
+                                </p>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
         </GuestLayout>
     );
 }
