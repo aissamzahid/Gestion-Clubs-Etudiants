@@ -46,53 +46,33 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Pages communes à tous les utilisateurs connectés
     Route::get('/test', fn () => Inertia::render('Common/Test'))->name('test');
-    Route::get('/calendrier', fn () => Inertia::render('Common/Calendrier'))->name('calendrier');
     Route::get('/clubs', fn () => Inertia::render('Common/Annuaire'))->name('clubs');
     Route::get('/clubs/{id}', fn ($id) => Inertia::render('Common/FicheClub', ['id' => (int) $id]))->name('clubs.show');
-    Route::get('/activites/{id}', fn ($id) => Inertia::render('Common/FicheActivite', ['id' => (int) $id]))->name('activites.show');
-    Route::get('/historique', fn () => Inertia::render('Common/Historique'))->name('historique');
 
     // Espace Étudiant (Étudiant, Bureau Club, ADE)
     Route::middleware('role:ETUDIANT,BUREAU_CLUB,MEMBRE_ADE')->group(function () {
         Route::get('/etudiant/mes-clubs', fn () => Inertia::render('Etudiant/MesClubs'))->name('etudiant.mes-clubs');
     });
 
-    // Espace Parrain / Marraine (Étape 1)
-    Route::middleware(['role:MARRAINE_PARRAIN', 'permission:activites.valider_1'])->group(function () {
-        Route::get('/parrain/mon-club', fn () => Inertia::render('Parrain/MonClub'))->name('parrain.mon-club');
-    });
-
     // Espace Bureau / Président de Club
     Route::middleware('role:BUREAU_CLUB')->group(function () {
-        Route::get('/president/dashboard', fn () => Inertia::render('President/Dashboard'))->name('president.dashboard');
-        Route::get('/president/nouvelle-activite', fn () => Inertia::render('President/NouvelleActivite'))
-            ->middleware('permission:activites.propose')
-            ->name('president.nouvelle-activite');
         Route::get('/president/membres', fn () => Inertia::render('President/Membres'))
             ->middleware('permission:membres.manage')
             ->name('president.membres');
-        Route::get('/president/bilan', fn () => Inertia::render('President/Bilan'))->name('president.bilan');
     });
 
     // Espace ADE (Étape 2)
     Route::middleware(['role:MEMBRE_ADE', 'permission:activites.aviser_2'])->group(function () {
-        Route::get('/ade/coordination', fn () => Inertia::render('Ade/Coordination'))->name('ade.coordination');
         Route::get('/ade/bureau', fn () => Inertia::render('Ade/Bureau'))->name('ade.bureau');
     });
 
     // Espace Administration & Salles (Vice-Directeur, Responsable VE, Secrétaire Générale)
-    Route::get('/administration/salles', fn () => Inertia::render('Administration/Salles'))
-        ->middleware(['role:VICE_DIRECTEUR,RESPONSABLE_VIE_ESTUDIANTINE', 'permission:salles.reserver'])
-        ->name('administration.salles');
     Route::get('/administration/controle', fn () => Inertia::render('Administration/Controle'))
         ->middleware('role:VICE_DIRECTEUR,SECRETAIRE_GENERALE,RESPONSABLE_VIE_ESTUDIANTINE')
         ->name('administration.controle');
 
-    // Espace Vie Estudiantine & Validation Finale (Étapes 3 & 4)
-    Route::middleware('role:RESPONSABLE_VIE_ESTUDIANTINE,VICE_DIRECTEUR,SECRETAIRE_GENERALE')->group(function () {
-        Route::get('/vie-estudiantine/validation', fn () => Inertia::render('VieEstudiantine/ValidationFinale'))->name('vie-estudiantine.validation');
-        Route::get('/vie-estudiantine/historique', fn () => Inertia::render('VieEstudiantine/Historique'))->name('vie-estudiantine.historique');
-    });
+    // Module Activités, validations et réservations (Abderrahim)
+    require __DIR__.'/activites.php';
 
     // Espace Administrateur Système : Comptes, Rôles, Permissions & Audit (Abdessamad)
     Route::prefix('admin')->name('admin.')->middleware('role:ADMIN')->group(function () {

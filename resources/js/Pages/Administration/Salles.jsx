@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import {
     Building2,
@@ -12,53 +12,12 @@ import {
     CheckCircle2,
     Package,
     MapPin,
-    Plus
+    Plus,
+    AlertTriangle
 } from 'lucide-react';
 
-export default function Salles() {
-    // Liste dynamique alignée avec les colonnes de ta table SQL `salles`
-    const [sallesDisponibles, setSallesDisponibles] = useState([
-        {
-            id: 1,
-            code_salle: 'AMPHI-A',
-            nom: 'Amphithéâtre A',
-            type_espace: 'AMPHITHEATRE',
-            batiment: 'Bloc Central',
-            capacite: 250,
-            equipements: 'Vidéoprojecteur, Sonorisation',
-            est_disponible: true,
-        },
-        {
-            id: 2,
-            code_salle: 'AMPHI-B',
-            nom: 'Amphithéâtre B',
-            type_espace: 'AMPHITHEATRE',
-            batiment: 'Bloc Central',
-            capacite: 180,
-            equipements: 'Vidéoprojecteur, Micros',
-            est_disponible: true,
-        },
-        {
-            id: 3,
-            code_salle: 'CONF-01',
-            nom: 'Salle de Conférences',
-            type_espace: 'SALLE_CONFERENCE',
-            batiment: 'Administration',
-            capacite: 120,
-            equipements: 'Visioconférence, Écran',
-            est_disponible: true,
-        },
-        {
-            id: 4,
-            code_salle: 'TP-B2',
-            nom: 'Salle TP Automatisme B2',
-            type_espace: 'SALLE_COURS',
-            batiment: 'Département GE',
-            capacite: 40,
-            equipements: 'Postes PC, Vidéoprojecteur',
-            est_disponible: true,
-        },
-    ]);
+export default function Salles({ salles = [], demandes = [] }) {
+    const sallesDisponibles = salles;
 
     // Ouverture / fermeture de la petite modale d'ajout
     const [modaleAjoutOuverte, setModaleAjoutOuverte] = useState(false);
@@ -76,85 +35,59 @@ export default function Salles() {
         e.preventDefault();
         if (!codeSalle.trim() || !nomSalle.trim() || !batiment.trim()) return;
 
-        setSallesDisponibles([
-            ...sallesDisponibles,
+        router.post(
+            '/administration/salles',
             {
-                id: Date.now(),
                 code_salle: codeSalle.toUpperCase(),
                 nom: nomSalle,
                 type_espace: typeEspace,
                 batiment: batiment,
-                capacite: Number(capacite) || 50,
+                capacite: Number(capacite) || 1,
                 equipements: equipements || '',
                 est_disponible: estDisponible,
             },
-        ]);
-
-        // Réinitialisation et fermeture de la modale
-        setCodeSalle('');
-        setNomSalle('');
-        setTypeEspace('AMPHITHEATRE');
-        setBatiment('');
-        setCapacite('');
-        setEquipements('');
-        setEstDisponible(true);
-        setModaleAjoutOuverte(false);
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    // Réinitialisation et fermeture de la modale
+                    setCodeSalle('');
+                    setNomSalle('');
+                    setTypeEspace('AMPHITHEATRE');
+                    setBatiment('');
+                    setCapacite('');
+                    setEquipements('');
+                    setEstDisponible(true);
+                    setModaleAjoutOuverte(false);
+                },
+            }
+        );
     };
 
-    // Demandes d'affectation de salles reçues
-    const [demandesSalles, setDemandesSalles] = useState([
-        {
-            id: 201,
-            club: 'Club Robotique ENSET',
-            titre: 'Hackathon National "ENSET BotChallenge 2027"',
-            date: '24 Mars 2027',
-            horaire: '08:30 - 18:30',
-            salleDemandee: 'Amphithéâtre A',
-            participants: '120 étudiants',
-            description:
-                'Compétition inter-écoles de robotique autonome avec 3 épreuves techniques et remise des prix en clôture.',
-            logistique: '4 micros sans fil, 2 vidéoprojecteurs, 15 tables de stands, multiprises.',
-            avisParrain: 'Pr. A. Benmoussa — Avis favorable.',
-            avisAde: 'ADE — Avis favorable, calendrier libre.',
-            salleAffectee: 'AMPHI-A — Amphithéâtre A (250 places)',
-            statut: 'En attente salle',
-        },
-        {
-            id: 202,
-            club: 'Club Robotique ENSET',
-            titre: 'Atelier d’Initiation ROS2 & Capteurs LiDAR',
-            date: '04 Avr 2027',
-            horaire: '14:00 - 17:30',
-            salleDemandee: 'Salle TP Automatisme B2',
-            participants: '35 membres',
-            description:
-                'Session pratique dédiée aux membres de 1ère année sur ROS2 et capteurs LiDAR.',
-            logistique: 'Vidéoprojecteur et tableau blanc.',
-            avisParrain: 'Pr. A. Benmoussa — Avis favorable.',
-            avisAde: 'ADE — Avis favorable.',
-            salleAffectee: 'TP-B2 — Salle TP Automatisme B2 (40 places)',
-            statut: 'Salle affectée',
-        },
-    ]);
-
+    // Salle choisie par l'administration pour chaque demande (par défaut : celle demandée par le club)
+    const [choixSalle, setChoixSalle] = useState({});
     const [dossierDetails, setDossierDetails] = useState(null);
 
-    const changerSalle = (id, nouvelleSalle) => {
-        setDemandesSalles(
-            demandesSalles.map((d) =>
-                d.id === id ? { ...d, salleAffectee: nouvelleSalle } : d
-            )
-        );
+    const changerSalle = (id, salleId) => {
+        setChoixSalle({ ...choixSalle, [id]: salleId });
     };
 
-    const traiterAffectation = (id, nouveauStatut) => {
-        setDemandesSalles(
-            demandesSalles.map((d) =>
-                d.id === id ? { ...d, statut: nouveauStatut } : d
-            )
-        );
+    const traiterAffectation = (item, nouveauStatut) => {
+        if (nouveauStatut === 'Salle affectée') {
+            router.post(
+                `/administration/reservations/${item.id}/confirmer`,
+                { salle_id: choixSalle[item.id] ?? item.salleId },
+                { preserveScroll: true }
+            );
+            return;
+        }
+
+        const motif = window.prompt('Motif du refus (ex: locaux indisponibles, capacité insuffisante) :');
+        if (motif && motif.trim()) {
+            router.post(`/administration/reservations/${item.id}/refuser`, { motif }, { preserveScroll: true });
+        }
     };
 
+    const demandesSalles = demandes;
     const enAttenteCount = demandesSalles.filter((d) => d.statut === 'En attente salle').length;
     const affecteesCount = demandesSalles.filter((d) => d.statut === 'Salle affectée').length;
 
@@ -240,7 +173,7 @@ export default function Salles() {
                         <div>
                             <div className="flex items-center justify-between gap-2 mb-2">
                                 <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                                    {item.club}
+                                    {item.club} • {item.code}
                                 </span>
 
                                 <div className="flex items-center gap-2">
@@ -286,14 +219,27 @@ export default function Salles() {
                                 </div>
                             </div>
 
+                            {item.conflit && (
+                                <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2 text-xs text-amber-900">
+                                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                    <span>{item.conflit}</span>
+                                </div>
+                            )}
+                            {item.motifRefus && (
+                                <p className="mt-3 p-2.5 rounded-lg bg-rose-50 text-xs text-rose-700 border border-rose-200">
+                                    <strong>Motif du refus :</strong> {item.motifRefus}
+                                </p>
+                            )}
+
                             {/* Sélecteur de salle (uniquement les salles disponibles) */}
                             <div className="mt-4">
                                 <label className="block text-xs font-medium text-slate-700 mb-1">
                                     Salle / Espace affecté par l’Administration :
                                 </label>
                                 <select
-                                    value={item.salleAffectee}
-                                    onChange={(e) => changerSalle(item.id, e.target.value)}
+                                    value={choixSalle[item.id] ?? item.salleId}
+                                    onChange={(e) => changerSalle(item.id, Number(e.target.value))}
+                                    disabled={!item.peutTraiter}
                                     className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white text-slate-800 focus:outline-none focus:border-blue-500"
                                 >
                                     {sallesDisponibles
@@ -301,7 +247,7 @@ export default function Salles() {
                                         .map((s) => {
                                             const libelle = `${s.code_salle} — ${s.nom} (${s.capacite} places)`;
                                             return (
-                                                <option key={s.id} value={libelle}>
+                                                <option key={s.id} value={s.id}>
                                                     {libelle}
                                                 </option>
                                             );
@@ -310,12 +256,13 @@ export default function Salles() {
                             </div>
                         </div>
 
-                        {/* Boutons de décision */}
+                        {/* Boutons de décision (demandes déjà visées par le Parrain et l'ADE) */}
+                        {item.peutTraiter && (
                         <div className="mt-5 pt-3 border-t border-slate-100 flex items-center gap-2">
                             <button
                                 type="button"
                                 onClick={() =>
-                                    traiterAffectation(item.id, 'Refusée (Locaux indisponibles)')
+                                    traiterAffectation(item, 'Refusée (Locaux indisponibles)')
                                 }
                                 className="flex-1 py-2 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"
                             >
@@ -324,13 +271,14 @@ export default function Salles() {
 
                             <button
                                 type="button"
-                                onClick={() => traiterAffectation(item.id, 'Salle affectée')}
+                                onClick={() => traiterAffectation(item, 'Salle affectée')}
                                 style={{ backgroundColor: '#1E293B' }}
                                 className="flex-1 py-2 px-3 rounded-lg hover:opacity-90 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
                             >
                                 <Check className="w-3.5 h-3.5" /> Confirmer la salle
                             </button>
                         </div>
+                        )}
                     </div>
                 ))}
             </div>
@@ -380,8 +328,9 @@ export default function Salles() {
                                         <option value="AMPHITHEATRE">Amphithéâtre</option>
                                         <option value="SALLE_CONFERENCE">Salle de conférence</option>
                                         <option value="SALLE_COURS">Salle de cours / TP</option>
-                                        <option value="HALL">Hall d’exposition</option>
+                                        <option value="ESPACE_EXPOSITION">Hall / Espace d’exposition</option>
                                         <option value="TERRAIN_SPORT">Terrain de sport</option>
+                                        <option value="AUTRE">Autre</option>
                                     </select>
                                 </div>
                             </div>

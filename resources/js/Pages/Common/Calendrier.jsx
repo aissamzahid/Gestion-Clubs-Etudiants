@@ -7,21 +7,20 @@ import listPlugin from '@fullcalendar/list';
 import frLocale from '@fullcalendar/core/locales/fr';
 import AppLayout from '@/Layouts/AppLayout';
 import { Calendar, CheckCircle2, Clock } from 'lucide-react';
-import { activites, clubs } from '@/data/mock';
 
 const COULEURS = {
     approuvee: '#16a34a',
     planifiee: '#E1A624',
-    reportee: '#ea580c',
+    realisee: '#64748b',
 };
 
 const LEGENDE = [
     { statut: 'approuvee', label: 'Approuvée (Officielle)' },
-    { statut: 'planifiee', label: 'Planifiée' },
-    { statut: 'reportee', label: 'Reportée' },
+    { statut: 'planifiee', label: 'En cours de validation' },
+    { statut: 'realisee', label: 'Réalisée' },
 ];
 
-export default function Calendrier() {
+export default function Calendrier({ activites = [], clubs = [] }) {
     const [clubId, setClubId] = useState('tous');
 
     const events = useMemo(
@@ -40,7 +39,7 @@ export default function Calendrier() {
                     backgroundColor: COULEURS[a.statut],
                     borderColor: COULEURS[a.statut],
                 })),
-        [clubId]
+        [clubId, activites]
     );
 
     const approuveesCount = events.filter((e) => e.backgroundColor === COULEURS.approuvee).length;
@@ -138,7 +137,7 @@ export default function Calendrier() {
 
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
-                        <p className="text-xs text-slate-500">Activités planifiées</p>
+                        <p className="text-xs text-slate-500">En cours de validation</p>
                         <p className="text-2xl font-bold text-slate-900 mt-1">{planifieesCount}</p>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -181,7 +180,6 @@ export default function Calendrier() {
                 <FullCalendar
                     plugins={[dayGridPlugin, timeGridPlugin, listPlugin]}
                     initialView="dayGridMonth"
-                    initialDate="2027-02-01"
                     locale={frLocale}
                     firstDay={1}
                     headerToolbar={{

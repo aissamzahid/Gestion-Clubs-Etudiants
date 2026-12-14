@@ -1,24 +1,32 @@
-import React, { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import React from 'react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
-import { Send, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { Send, ArrowLeft, AlertTriangle } from 'lucide-react';
 
-export default function NouvelleActivite() {
-    const [titre, setTitre] = useState('');
-    const [categorie, setCategorie] = useState('Formation / Atelier');
-    const [date, setDate] = useState('');
-    const [heureDebut, setHeureDebut] = useState('14:00');
-    const [heureFin, setHeureFin] = useState('17:00');
-    const [salle, setSalle] = useState('Amphithéâtre A');
-    const [budget, setBudget] = useState('0');
-    const [participants, setParticipants] = useState('40');
-    const [description, setDescription] = useState('');
-    const [logistique, setLogistique] = useState('');
-    const [envoye, setEnvoye] = useState(false);
+function Erreur({ message }) {
+    return message ? <p className="mt-1 text-xs text-rose-600">{message}</p> : null;
+}
+
+export default function NouvelleActivite({ club = null, types = [], salles = [] }) {
+    const { data, setData, post, processing, errors } = useForm({
+        titre: '',
+        type_activite_id: types[0]?.id ?? '',
+        date: '',
+        heure_debut: '14:00',
+        heure_fin: '17:00',
+        salle_id: salles[0]?.id ?? '',
+        budget: '0',
+        participants: '40',
+        description: '',
+        logistique: '',
+    });
+
+    const salleChoisie = salles.find((s) => String(s.id) === String(data.salle_id));
+    const capaciteDepassee = salleChoisie && Number(data.participants) > salleChoisie.capacite;
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        setEnvoye(true);
+        post('/president/activites', { preserveScroll: true });
     };
 
     return (
@@ -37,7 +45,9 @@ export default function NouvelleActivite() {
                         Proposer une nouvelle activité
                     </h1>
                     <p className="text-sm text-slate-500 mt-1">
-                        La demande sera transmise en premier lieu à votre Parrain (Pr. A. Benmoussa).
+                        {club
+                            ? `${club.nom} — la demande sera transmise en premier lieu à votre ${club.parrain ?? 'Parrain / Marraine'}.`
+                            : 'La demande sera transmise en premier lieu au Parrain / à la Marraine du club.'}
                     </p>
                 </div>
 
@@ -50,208 +60,201 @@ export default function NouvelleActivite() {
                 </Link>
             </div>
 
-            {envoye ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-10 text-center">
-                    <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
-                        <CheckCircle2 className="w-6 h-6" />
-                    </div>
-                    <h2 className="text-lg font-bold text-slate-900">
-                        Demande soumise avec succès !
-                    </h2>
-                    <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-                        Votre dossier « {titre} » a été envoyé au Parrain du club pour avis pédagogique.
-                    </p>
-                    <div className="mt-6 flex justify-center gap-3">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setEnvoye(false);
-                                setTitre('');
-                                setDescription('');
-                            }}
-                            className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                            Nouvelle demande
-                        </button>
-                        <Link
-                            href="/president/dashboard"
-                            style={{ backgroundColor: '#E1A624' }}
-                            className="px-5 py-2 rounded-xl text-white text-sm font-semibold"
-                        >
-                            Suivre mes demandes
-                        </Link>
-                    </div>
+            {!club && (
+                <div className="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                        Votre compte n’est rattaché au bureau d’aucun club pour le mandat courant : la demande sera refusée.
+                    </span>
                 </div>
-            ) : (
-                <form
-                    onSubmit={handleSubmit}
-                    className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 space-y-5"
-                >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Titre de l’activité *
-                            </label>
-                            <input
-                                type="text"
-                                value={titre}
-                                onChange={(e) => setTitre(e.target.value)}
-                                placeholder="Ex: Workshop Intelligence Artificielle"
-                                required
-                                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                            />
-                        </div>
+            )}
 
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Type d’événement *
-                            </label>
-                            <select
-                                value={categorie}
-                                onChange={(e) => setCategorie(e.target.value)}
-                                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500"
-                            >
-                                <option>Formation / Atelier</option>
-                                <option>Conférence / Table ronde</option>
-                                <option>Compétition / Hackathon</option>
-                                <option>Événement Culturel / Sportif</option>
-                                <option>Sortie / Visite technique</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Date souhaitée *
-                            </label>
-                            <input
-                                type="date"
-                                value={date}
-                                onChange={(e) => setDate(e.target.value)}
-                                required
-                                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Heure de début *
-                            </label>
-                            <input
-                                type="time"
-                                value={heureDebut}
-                                onChange={(e) => setHeureDebut(e.target.value)}
-                                required
-                                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Heure de fin *
-                            </label>
-                            <input
-                                type="time"
-                                value={heureFin}
-                                onChange={(e) => setHeureFin(e.target.value)}
-                                required
-                                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Salle / Espace souhaité *
-                            </label>
-                            <select
-                                value={salle}
-                                onChange={(e) => setSalle(e.target.value)}
-                                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500"
-                            >
-                                <option>Amphithéâtre A</option>
-                                <option>Amphithéâtre B</option>
-                                <option>Salle de Conférences</option>
-                                <option>Salle TP B2</option>
-                                <option>Hall Principal</option>
-                                <option>Terrain de Sport</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Budget prévisionnel (MAD)
-                            </label>
-                            <input
-                                type="number"
-                                min="0"
-                                value={budget}
-                                onChange={(e) => setBudget(e.target.value)}
-                                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                                Nombre de participants estimé
-                            </label>
-                            <input
-                                type="number"
-                                min="1"
-                                value={participants}
-                                onChange={(e) => setParticipants(e.target.value)}
-                                className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                            />
-                        </div>
-                    </div>
-
+            <form
+                onSubmit={handleSubmit}
+                className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 space-y-5"
+            >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                            Objectifs et programme détaillé *
-                        </label>
-                        <textarea
-                            rows={4}
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="Décrivez le déroulement, les intervenants et l'intérêt pédagogique..."
-                            required
-                            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                            Besoins matériels & logistiques (optionnel)
+                            Titre de l’activité *
                         </label>
                         <input
                             type="text"
-                            value={logistique}
-                            onChange={(e) => setLogistique(e.target.value)}
-                            placeholder="Ex: 2 microphones sans fil, vidéoprojecteur, multiprises, tables..."
+                            value={data.titre}
+                            onChange={(e) => setData('titre', e.target.value)}
+                            placeholder="Ex: Workshop Intelligence Artificielle"
+                            required
                             className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
                         />
+                        <Erreur message={errors.titre} />
                     </div>
 
-                    <div className="pt-3 flex justify-end gap-3">
-                        <Link
-                            href="/president/dashboard"
-                            className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Type d’événement *
+                        </label>
+                        <select
+                            value={data.type_activite_id}
+                            onChange={(e) => setData('type_activite_id', e.target.value)}
+                            required
+                            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500"
                         >
-                            Annuler
-                        </Link>
-                        <button
-                            type="submit"
-                            style={{ backgroundColor: '#E1A624' }}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-semibold shadow-sm hover:opacity-90 cursor-pointer"
-                        >
-                            <Send className="w-4 h-4" />
-                            <span>Soumettre au Parrain</span>
-                        </button>
+                            {types.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                    {t.libelle}
+                                </option>
+                            ))}
+                        </select>
+                        <Erreur message={errors.type_activite_id} />
                     </div>
-                </form>
-            )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Date souhaitée *
+                        </label>
+                        <input
+                            type="date"
+                            value={data.date}
+                            onChange={(e) => setData('date', e.target.value)}
+                            required
+                            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                        />
+                        <Erreur message={errors.date} />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Heure de début *
+                        </label>
+                        <input
+                            type="time"
+                            value={data.heure_debut}
+                            onChange={(e) => setData('heure_debut', e.target.value)}
+                            required
+                            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                        />
+                        <Erreur message={errors.heure_debut} />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Heure de fin *
+                        </label>
+                        <input
+                            type="time"
+                            value={data.heure_fin}
+                            onChange={(e) => setData('heure_fin', e.target.value)}
+                            required
+                            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                        />
+                        <Erreur message={errors.heure_fin} />
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Salle / Espace souhaité
+                        </label>
+                        <select
+                            value={data.salle_id}
+                            onChange={(e) => setData('salle_id', e.target.value)}
+                            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500"
+                        >
+                            <option value="">Aucune salle (activité extérieure)</option>
+                            {salles.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                    {s.nom} ({s.capacite} places)
+                                </option>
+                            ))}
+                        </select>
+                        {capaciteDepassee ? (
+                            <p className="mt-1 text-xs text-amber-700">
+                                Capacité insuffisante pour {data.participants} participants.
+                            </p>
+                        ) : (
+                            <Erreur message={errors.salle_id} />
+                        )}
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Budget prévisionnel (MAD)
+                        </label>
+                        <input
+                            type="number"
+                            min="0"
+                            value={data.budget}
+                            onChange={(e) => setData('budget', e.target.value)}
+                            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                        />
+                        <Erreur message={errors.budget} />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Nombre de participants estimé
+                        </label>
+                        <input
+                            type="number"
+                            min="1"
+                            value={data.participants}
+                            onChange={(e) => setData('participants', e.target.value)}
+                            className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                        />
+                        <Erreur message={errors.participants} />
+                    </div>
+                </div>
+
+                <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Objectifs et programme détaillé *
+                    </label>
+                    <textarea
+                        rows={4}
+                        value={data.description}
+                        onChange={(e) => setData('description', e.target.value)}
+                        placeholder="Décrivez le déroulement, les intervenants et l'intérêt pédagogique..."
+                        required
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                    />
+                    <Erreur message={errors.description} />
+                </div>
+
+                <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Besoins matériels & logistiques (optionnel)
+                    </label>
+                    <input
+                        type="text"
+                        value={data.logistique}
+                        onChange={(e) => setData('logistique', e.target.value)}
+                        placeholder="Ex: 2 microphones sans fil, vidéoprojecteur, multiprises, tables..."
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                    />
+                    <Erreur message={errors.logistique} />
+                </div>
+
+                <div className="pt-3 flex justify-end gap-3">
+                    <Link
+                        href="/president/dashboard"
+                        className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        Annuler
+                    </Link>
+                    <button
+                        type="submit"
+                        disabled={processing}
+                        style={{ backgroundColor: '#E1A624' }}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-semibold shadow-sm hover:opacity-90 cursor-pointer disabled:opacity-60"
+                    >
+                        <Send className="w-4 h-4" />
+                        <span>{processing ? 'Envoi...' : 'Soumettre au Parrain'}</span>
+                    </button>
+                </div>
+            </form>
         </AppLayout>
     );
 }

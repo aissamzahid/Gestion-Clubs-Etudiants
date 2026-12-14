@@ -3,49 +3,11 @@ import { Head } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { History, Search, FileText, Eye, X, CheckCircle2, Award, Users } from 'lucide-react';
 
-export default function Historique() {
+export default function Historique({ archives = [], annees = [] }) {
     const [recherche, setRecherche] = useState('');
     const [filtreAnnee, setFiltreAnnee] = useState('Toutes');
     const [archiveSelectionnee, setArchiveSelectionnee] = useState(null);
 
-    const archives = [
-        {
-            id: 101,
-            annee: '2026/2027',
-            titre: 'Conférence : Intelligence Embarquée & Industrie 4.0',
-            club: 'Club Robotique ENSET',
-            date: '18 Fév 2027',
-            salle: 'CONF-01 — Salle de Conférences',
-            participantsReels: 112,
-            resumeBilan:
-                'Conférence très suivie par les étudiants de 1ère et 2ème année avec deux intervenants industriels.',
-            statut: 'Réalisée',
-        },
-        {
-            id: 102,
-            annee: '2026/2027',
-            titre: 'Journée d’Intégration des Nouveaux Élèves Ingénieurs',
-            club: 'ADE ENSET Mohammedia',
-            date: '14 Oct 2026',
-            salle: 'AMPHI-A & Hall Principal',
-            participantsReels: 320,
-            resumeBilan:
-                'Présentation officielle des clubs de l’école, stands d’inscription et mot d’ouverture de la direction.',
-            statut: 'Réalisée',
-        },
-        {
-            id: 103,
-            annee: '2025/2026',
-            titre: 'ENSET BotChallenge 2026 (Édition précédente)',
-            club: 'Club Robotique ENSET',
-            date: '28 Mars 2026',
-            salle: 'AMPHI-A & Hall Principal',
-            participantsReels: 145,
-            resumeBilan:
-                '18 équipes participantes issues de 6 écoles d’ingénieurs. Remise des trophées en clôture.',
-            statut: 'Réalisée',
-        },
-    ];
 
     const archivesFiltrees = archives.filter((item) => {
         const matchTexte =
@@ -130,8 +92,11 @@ export default function Historique() {
                     className="px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-700"
                 >
                     <option value="Toutes">Toutes les années</option>
-                    <option value="2026/2027">Année 2026/2027</option>
-                    <option value="2025/2026">Année 2025/2026</option>
+                    {annees.map((annee) => (
+                        <option key={annee} value={annee}>
+                            Année {annee}
+                        </option>
+                    ))}
                 </select>
             </div>
 

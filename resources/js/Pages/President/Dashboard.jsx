@@ -9,53 +9,11 @@ import {
     CheckCircle2,
     Clock,
     AlertCircle,
-    ArrowRight
+    ArrowRight,
+    XCircle
 } from 'lucide-react';
 
-export default function Dashboard() {
-    const mesDemandes = [
-        {
-            id: 201,
-            titre: 'Hackathon National "ENSET BotChallenge 2027"',
-            date: '24 Mars 2027',
-            lieu: 'Amphithéâtre A',
-            budget: '4 500 MAD',
-            etapeActuelle: 'En attente avis Parrain (Pr. A. Benmoussa)',
-            progression: 25,
-            statut: 'en_cours',
-        },
-        {
-            id: 202,
-            titre: 'Atelier d’Initiation ROS2 & Capteurs LiDAR',
-            date: '04 Avr 2027',
-            lieu: 'Salle TP Automatisme B2',
-            budget: '600 MAD',
-            etapeActuelle: 'Validé Parrain & ADE • Affectation salle en cours',
-            progression: 75,
-            statut: 'en_cours',
-        },
-        {
-            id: 203,
-            titre: 'Conférence : Intelligence Embarquée & Industrie 4.0',
-            date: '18 Fév 2027',
-            lieu: 'Salle de Conférences',
-            budget: '0 MAD',
-            etapeActuelle: 'Validée officiellement par la Vie Estudiantine',
-            progression: 100,
-            statut: 'valide',
-        },
-        {
-            id: 204,
-            titre: 'Sortie Technique Usine Automobile',
-            date: '15 Mai 2027',
-            lieu: 'Extérieur (Kénitra)',
-            budget: '3 000 MAD',
-            etapeActuelle: 'Modification demandée par le Parrain (devis transport)',
-            progression: 25,
-            statut: 'a_modifier',
-        },
-    ];
-
+export default function Dashboard({ club = null, kpis = null, mesDemandes = [] }) {
     return (
         <AppLayout
             title="Tableau de bord Club"
@@ -70,7 +28,7 @@ export default function Dashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900">
-                        Tableau de bord — Club Robotique ENSET
+                        Tableau de bord — {club ? club.nom : 'Aucun club rattaché'}
                     </h1>
                     <p className="text-sm text-slate-500 mt-1">
                         Pilotez vos activités, suivez les validations et gérez votre bureau exécutif.
@@ -92,8 +50,8 @@ export default function Dashboard() {
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
                         <span className="text-xs font-medium text-slate-500">Membres Actifs</span>
-                        <p className="text-2xl font-bold text-slate-900 mt-1">42</p>
-                        <p className="text-xs text-emerald-600 mt-1">+3 candidatures en attente</p>
+                        <p className="text-2xl font-bold text-slate-900 mt-1">{kpis?.membres ?? 0}</p>
+                        <p className="text-xs text-emerald-600 mt-1">+{kpis?.candidatures ?? 0} candidatures en attente</p>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                         <Users className="w-5 h-5" />
@@ -103,8 +61,8 @@ export default function Dashboard() {
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
                         <span className="text-xs font-medium text-slate-500">Activités Validées</span>
-                        <p className="text-2xl font-bold text-slate-900 mt-1">6</p>
-                        <p className="text-xs text-slate-400 mt-1">Depuis Octobre 2026</p>
+                        <p className="text-2xl font-bold text-slate-900 mt-1">{kpis?.validees ?? 0}</p>
+                        <p className="text-xs text-slate-400 mt-1">Sur {kpis?.demandes ?? 0} demandes du mandat</p>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                         <Calendar className="w-5 h-5" />
@@ -113,9 +71,9 @@ export default function Dashboard() {
 
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
-                        <span className="text-xs font-medium text-slate-500">Budget Annuel Restant</span>
-                        <p className="text-2xl font-bold text-slate-900 mt-1">6 850 MAD</p>
-                        <p className="text-xs text-slate-400 mt-1">Sur 12 000 MAD alloués</p>
+                        <span className="text-xs font-medium text-slate-500">Budget Engagé</span>
+                        <p className="text-2xl font-bold text-slate-900 mt-1">{kpis?.budgetEngage ?? '0 MAD'}</p>
+                        <p className="text-xs text-slate-400 mt-1">Budgets estimés des demandes en cours et validées</p>
                     </div>
                     <div
                         style={{ backgroundColor: 'rgba(225, 166, 36, 0.15)', color: '#E1A624' }}
@@ -128,7 +86,7 @@ export default function Dashboard() {
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
                         <span className="text-xs font-medium text-slate-500">Bilans à Déposer</span>
-                        <p className="text-2xl font-bold text-slate-900 mt-1">1</p>
+                        <p className="text-2xl font-bold text-slate-900 mt-1">{kpis?.bilansADeposer ?? 0}</p>
                         <p className="text-xs text-slate-400 mt-1">Rapport post-événement requis</p>
                     </div>
                     <div
@@ -148,7 +106,7 @@ export default function Dashboard() {
                             Suivi des demandes d’activités
                         </h2>
                         <p className="text-xs text-slate-500">
-                            Circuit : Président → Parrain → ADE → Administration (Salle) → Vie Estudiantine
+                            Circuit : Président → Parrain → ADE → Vie Estudiantine → Vice-Directeur (salle) & Secrétaire Générale
                         </p>
                     </div>
                     <Link
@@ -160,6 +118,15 @@ export default function Dashboard() {
                     </Link>
                 </div>
 
+                {mesDemandes.length === 0 && (
+                    <p className="text-sm text-slate-500">
+                        Aucune demande pour le mandat courant.{' '}
+                        <Link href="/president/nouvelle-activite" className="font-medium text-blue-600 hover:underline">
+                            Proposer une activité
+                        </Link>
+                    </p>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {mesDemandes.map((item) => (
                         <div
@@ -168,9 +135,9 @@ export default function Dashboard() {
                         >
                             <div>
                                 <div className="flex items-start justify-between gap-2 mb-2">
-                                    <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                                    <Link href={`/activites/${item.id}`} className="text-sm font-bold text-slate-900 leading-snug hover:text-blue-700">
                                         {item.titre}
-                                    </h3>
+                                    </Link>
 
                                     {item.statut === 'valide' && (
                                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
@@ -180,6 +147,11 @@ export default function Dashboard() {
                                     {item.statut === 'en_cours' && (
                                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
                                             <Clock className="w-3 h-3" /> {item.progression}%
+                                        </span>
+                                    )}
+                                    {item.statut === 'refuse' && (
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                                            <XCircle className="w-3 h-3" /> {item.etapeActuelle.startsWith('Annulée') ? 'Annulée' : 'Refusée'}
                                         </span>
                                     )}
                                     {item.statut === 'a_modifier' && (
@@ -193,7 +165,7 @@ export default function Dashboard() {
                                 </div>
 
                                 <p className="text-xs text-slate-500">
-                                    {item.date} • {item.lieu} • Budget : {item.budget}
+                                    {item.code} • {item.date} • {item.lieu} • Budget : {item.budget}
                                 </p>
                             </div>
 
@@ -208,6 +180,8 @@ export default function Dashboard() {
                                                     ? '#059669'
                                                     : item.statut === 'a_modifier'
                                                     ? '#E1A624'
+                                                    : item.statut === 'refuse'
+                                                    ? '#E11D48'
                                                     : '#2563EB',
                                         }}
                                         className="h-full rounded-full transition-all"

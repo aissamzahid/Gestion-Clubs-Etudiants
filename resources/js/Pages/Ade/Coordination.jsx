@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import {
     Calendar,
@@ -16,67 +16,13 @@ import {
     Package
 } from 'lucide-react';
 
-export default function Coordination() {
-    const [activites, setActivites] = useState([
-        {
-            id: 201,
-            club: 'Club Robotique ENSET',
-            president: 'Youssef Berrada',
-            titre: 'Hackathon National "ENSET BotChallenge 2027"',
-            categorie: 'Compétition / Hackathon',
-            date: '24 Mars 2027',
-            horaire: '08:30 - 18:30',
-            lieu: 'Amphithéâtre A & Hall Principal',
-            participants: '120 étudiants',
-            budget: '4 500 MAD',
-            description:
-                'Compétition inter-écoles de robotique autonome comportant 3 épreuves techniques (suivi de ligne, évitement d’obstacles, bras manipulateur), encadrée par un jury d’enseignants-chercheurs.',
-            logistique: '4 microphones sans fil, 2 vidéoprojecteurs, 15 tables de stands, multiprises et sonorisation hall.',
-            parrain: 'Pr. A. Benmoussa (Avis favorable)',
-            conflit: null,
-            statut: 'En attente ADE',
-            remarque: '',
-        },
-        {
-            id: 205,
-            club: 'Club Entrepreneuriat',
-            president: 'Salma El Idrissi',
-            titre: 'Forum Startups & Innovation Étudiante',
-            categorie: 'Conférence / Table ronde',
-            date: '24 Mars 2027',
-            horaire: '14:00 - 18:00',
-            lieu: 'Hall Principal',
-            participants: '90 étudiants',
-            budget: '2 200 MAD',
-            description:
-                'Rencontre entre jeunes entrepreneurs lauréats de l’ENSET et étudiants autour de la création de startups technologiques et du financement de projets.',
-            logistique: '10 tables d’exposition, 20 chaises, rallonges électriques et kakémonos.',
-            parrain: 'Pr. M. Lahlou (Avis favorable)',
-            conflit: 'Chevauchement de date et de lieu (Hall Principal) avec le Club Robotique le 24 Mars 2027.',
-            statut: 'En attente ADE',
-            remarque: '',
-        },
-        {
-            id: 202,
-            club: 'Club Robotique ENSET',
-            president: 'Youssef Berrada',
-            titre: 'Atelier d’Initiation ROS2 & Capteurs LiDAR',
-            categorie: 'Formation / Atelier',
-            date: '04 Avr 2027',
-            horaire: '14:00 - 17:30',
-            lieu: 'Salle TP Automatisme B2',
-            participants: '35 membres',
-            budget: '600 MAD',
-            description:
-                'Session pratique destinée aux étudiants de 1ère année pour découvrir l’architecture ROS2 et l’acquisition de données sur capteurs LiDAR.',
-            logistique: 'Vidéoprojecteur et tableau blanc.',
-            parrain: 'Pr. A. Benmoussa (Avis favorable)',
-            conflit: null,
-            statut: 'Validée ADE',
-            remarque: 'Aucun conflit sur le calendrier étudiant. Transmis à l’Administration.',
-        },
-    ]);
+const DECISIONS = {
+    'Validée ADE': 'AVISE',
+    'Report demandé': 'A_REVOIR',
+    'Refusée': 'REFUSEE',
+};
 
+export default function Coordination({ activites = [] }) {
     // Activité sélectionnée pour l'affichage complet via l'icône œil
     const [activiteDetails, setActiviteDetails] = useState(null);
 
@@ -95,18 +41,14 @@ export default function Coordination() {
             return;
         }
 
-        setActivites(
-            activites.map((a) =>
-                a.id === id
-                    ? {
-                          ...a,
-                          statut: nouveauStatut,
-                          remarque:
-                              texteSaisi ||
-                              'Avis favorable de l’ADE. Transmis à l’Administration pour affectation de salle.',
-                      }
-                    : a
-            )
+        // Étape 2 du workflow : avis de l'ADE
+        router.post(
+            `/ade/activites/${id}/avis`,
+            { decision: DECISIONS[nouveauStatut], commentaire: texteSaisi },
+            {
+                preserveScroll: true,
+                onSuccess: () => setAvisSaisis({ ...avisSaisis, [id]: '' }),
+            }
         );
     };
 
@@ -250,6 +192,7 @@ export default function Coordination() {
                             )}
 
                             {/* Zone de texte pour écrire l'avis ADE */}
+                            {act.peutStatuer && (
                             <div className="mt-4">
                                 <label className="block text-xs font-medium text-slate-700 mb-1">
                                     Rédiger l’avis / observation de l’ADE :
@@ -262,9 +205,11 @@ export default function Coordination() {
                                     className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500"
                                 />
                             </div>
+                            )}
                         </div>
 
-                        {/* Boutons d'action ADE */}
+                        {/* Boutons d'action ADE (uniquement pour les demandes en attente d'avis) */}
+                        {act.peutStatuer && (
                         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2">
                             <button
                                 type="button"
@@ -291,6 +236,7 @@ export default function Coordination() {
                                 <Check className="w-3.5 h-3.5" /> Valider
                             </button>
                         </div>
+                        )}
                     </div>
                 ))}
             </div>

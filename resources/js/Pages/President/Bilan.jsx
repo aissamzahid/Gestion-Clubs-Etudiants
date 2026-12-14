@@ -1,63 +1,27 @@
-import React, { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import React from 'react';
+import { Head, useForm } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { FileText, Upload, CheckCircle2, Clock } from 'lucide-react';
 
-export default function Bilan() {
-    const [bilans, setBilans] = useState([
-        {
-            id: 1,
-            activite: 'Conférence : Intelligence Embarquée & Industrie 4.0',
-            date: '18 Fév 2027',
-            statut: 'À déposer',
-            fichierPdf: '',
-            resume: '',
-        },
-        {
-            id: 2,
-            activite: 'Journée Portes Ouvertes & Démonstration Drones',
-            date: '28 Jan 2027',
-            statut: 'En attente de visa Parrain',
-            fichierPdf: 'Rapport_Moral_Financier_JPO.pdf',
-            resume: '95 visiteurs accueillis, budget dépensé : 1 140 MAD.',
-        },
-        {
-            id: 3,
-            activite: 'Workshop Conception PCB sous KiCad',
-            date: '12 Déc 2026',
-            statut: 'Visé & Archivé',
-            fichierPdf: 'Bilan_Workshop_KiCad.pdf',
-            resume: '30 étudiants formés, budget respecté (450 MAD).',
-        },
-    ]);
+export default function Bilan({ bilans = [] }) {
+    const activitesADeposer = bilans.filter((b) => b.statut === 'À déposer');
 
-    const [selectedId, setSelectedId] = useState(1);
-    const [participantsReels, setParticipantsReels] = useState('');
-    const [depensesReelles, setDepensesReelles] = useState('');
-    const [compteRendu, setCompteRendu] = useState('');
-    const [nomFichierPdf, setNomFichierPdf] = useState('');
+    const { data, setData, post, processing, errors, reset } = useForm({
+        activite_id: activitesADeposer[0]?.id ?? '',
+        participants_reels: '',
+        depenses_reelles: '',
+        compte_rendu: '',
+        fichier: null,
+    });
 
     const handleDeposerBilan = (e) => {
         e.preventDefault();
-        setBilans(
-            bilans.map((b) =>
-                b.id === Number(selectedId)
-                    ? {
-                          ...b,
-                          statut: 'En attente de visa Parrain',
-                          fichierPdf: nomFichierPdf || 'Rapport_Bilan_Activite.pdf',
-                          resume: `${participantsReels} participants • Dépenses : ${depensesReelles} MAD — ${compteRendu}`,
-                      }
-                    : b
-            )
-        );
-        setParticipantsReels('');
-        setDepensesReelles('');
-        setCompteRendu('');
-        setNomFichierPdf('');
+        post('/president/bilan', {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => reset(),
+        });
     };
-
-    const activitesADeposer = bilans.filter((b) => b.statut === 'À déposer');
 
     return (
         <AppLayout
@@ -88,14 +52,20 @@ export default function Bilan() {
                         Déposer un nouveau bilan d’activité
                     </h2>
 
+                    {Object.keys(errors).length > 0 && (
+                        <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                            {Object.values(errors).join(' ')}
+                        </p>
+                    )}
+
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <label className="block text-xs font-medium text-slate-700 mb-1">
                                 Activité terminée *
                             </label>
                             <select
-                                value={selectedId}
-                                onChange={(e) => setSelectedId(e.target.value)}
+                                value={data.activite_id}
+                                onChange={(e) => setData('activite_id', e.target.value)}
                                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
                             >
                                 {activitesADeposer.map((a) => (
@@ -112,8 +82,9 @@ export default function Bilan() {
                             </label>
                             <input
                                 type="number"
-                                value={participantsReels}
-                                onChange={(e) => setParticipantsReels(e.target.value)}
+                                min="0"
+                                value={data.participants_reels}
+                                onChange={(e) => setData('participants_reels', e.target.value)}
                                 placeholder="Ex: 75"
                                 required
                                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
@@ -126,8 +97,9 @@ export default function Bilan() {
                             </label>
                             <input
                                 type="number"
-                                value={depensesReelles}
-                                onChange={(e) => setDepensesReelles(e.target.value)}
+                                min="0"
+                                value={data.depenses_reelles}
+                                onChange={(e) => setData('depenses_reelles', e.target.value)}
                                 placeholder="Ex: 0"
                                 required
                                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
@@ -141,8 +113,8 @@ export default function Bilan() {
                         </label>
                         <textarea
                             rows={3}
-                            value={compteRendu}
-                            onChange={(e) => setCompteRendu(e.target.value)}
+                            value={data.compte_rendu}
+                            onChange={(e) => setData('compte_rendu', e.target.value)}
                             placeholder="Résumez le déroulement de l’événement, les retours des étudiants et les éventuels points à améliorer..."
                             required
                             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
@@ -151,15 +123,12 @@ export default function Bilan() {
 
                     <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Rapport moral & financier (Fichier PDF) *
+                            Rapport moral & financier (Fichier PDF, optionnel)
                         </label>
                         <input
                             type="file"
                             accept=".pdf"
-                            onChange={(e) =>
-                                setNomFichierPdf(e.target.files?.[0]?.name || '')
-                            }
-                            required
+                            onChange={(e) => setData('fichier', e.target.files?.[0] ?? null)}
                             className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200"
                         />
                     </div>
@@ -167,6 +136,7 @@ export default function Bilan() {
                     <div className="pt-2 flex justify-end">
                         <button
                             type="submit"
+                            disabled={processing}
                             style={{ backgroundColor: '#E1A624' }}
                             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-semibold shadow-sm hover:opacity-90 cursor-pointer"
                         >
@@ -184,6 +154,11 @@ export default function Bilan() {
                 </h2>
 
                 <div className="space-y-3">
+                    {bilans.length === 0 && (
+                        <p className="p-4 text-sm text-slate-500">
+                            Aucune activité terminée pour le moment : les bilans apparaissent ici après la date de fin d’une activité validée.
+                        </p>
+                    )}
                     {bilans.map((b) => (
                         <div
                             key={b.id}

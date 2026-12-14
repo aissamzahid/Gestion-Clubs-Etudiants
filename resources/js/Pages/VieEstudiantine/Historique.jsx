@@ -3,68 +3,11 @@ import { Head } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { History, Search, FileText, Eye, X, Printer, CheckCircle2 } from 'lucide-react';
 
-export default function Historique() {
+export default function Historique({ archives = [], annees = [] }) {
     const [recherche, setRecherche] = useState('');
     const [filtreAnnee, setFiltreAnnee] = useState('Toutes');
     const [archiveSelectionnee, setArchiveSelectionnee] = useState(null);
 
-    const archives = [
-        {
-            id: 101,
-            annee: '2026/2027',
-            titre: 'Conférence : Intelligence Embarquée & Industrie 4.0',
-            club: 'Club Robotique ENSET',
-            date: '18 Fév 2027',
-            salle: 'CONF-01 — Salle de Conférences',
-            participantsReels: 112,
-            bilanDepose: true,
-            fichierBilan: 'Bilan_Conference_IA_2027.pdf',
-            resumeBilan:
-                'Conférence très suivie par les étudiants de 1ère et 2ème année. Deux intervenants industriels présents, questions-réponses de 45 minutes.',
-            statut: 'Archivée',
-        },
-        {
-            id: 102,
-            annee: '2026/2027',
-            titre: 'Journée d’Intégration des Nouveaux Élèves Ingénieurs',
-            club: 'ADE ENSET Mohammedia',
-            date: '14 Oct 2026',
-            salle: 'AMPHI-A & Hall Principal',
-            participantsReels: 320,
-            bilanDepose: true,
-            fichierBilan: 'Bilan_Integration_ADE_2026.pdf',
-            resumeBilan:
-                'Présentation officielle des 8 clubs de l’école, stands d’inscription et mot d’ouverture de la direction.',
-            statut: 'Archivée',
-        },
-        {
-            id: 103,
-            annee: '2025/2026',
-            titre: 'ENSET BotChallenge 2026 (Édition précédente)',
-            club: 'Club Robotique ENSET',
-            date: '28 Mars 2026',
-            salle: 'AMPHI-A & Hall Principal',
-            participantsReels: 145,
-            bilanDepose: true,
-            fichierBilan: 'Rapport_BotChallenge_2026.pdf',
-            resumeBilan:
-                '18 équipes participantes issues de 6 écoles d’ingénieurs. Remise des trophées présidée par le Directeur de l’ENSET.',
-            statut: 'Archivée',
-        },
-        {
-            id: 104,
-            annee: '2025/2026',
-            titre: 'Tournoi Inter-Filières Futsal',
-            club: 'Club Sportif ENSET',
-            date: '12 Mai 2026',
-            salle: 'Terrain de Sport ENSET',
-            participantsReels: 96,
-            bilanDepose: false,
-            fichierBilan: null,
-            resumeBilan: 'Aucun bilan PDF déposé par le bureau sortant.',
-            statut: 'Clôturée sans bilan',
-        },
-    ];
 
     const archivesFiltrees = archives.filter((item) => {
         const matchTexte =
@@ -97,7 +40,7 @@ export default function Historique() {
 
                 <button
                     type="button"
-                    onClick={() => alert('Exportation du registre des archives en PDF (Module Back-end)')}
+                    onClick={() => window.print()}
                     style={{ backgroundColor: '#1E293B' }}
                     onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#E1A624')}
                     onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#1E293B')}
@@ -127,8 +70,11 @@ export default function Historique() {
                     className="px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-700"
                 >
                     <option value="Toutes">Toutes les années</option>
-                    <option value="2026/2027">Année 2026/2027</option>
-                    <option value="2025/2026">Année 2025/2026</option>
+                    {annees.map((annee) => (
+                        <option key={annee} value={annee}>
+                            Année {annee}
+                        </option>
+                    ))}
                 </select>
             </div>
 
@@ -248,7 +194,10 @@ export default function Historique() {
                                 {archiveSelectionnee.fichierBilan && (
                                     <p className="mt-2 text-blue-600 font-medium flex items-center gap-1">
                                         <FileText className="w-3.5 h-3.5" />
-                                        Document archivé : {archiveSelectionnee.fichierBilan}
+                                        Document archivé :{' '}
+                                        <a href={archiveSelectionnee.lienBilan} target="_blank" rel="noreferrer" className="underline">
+                                            {archiveSelectionnee.fichierBilan}
+                                        </a>
                                     </p>
                                 )}
                             </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import {
     CheckCircle2,
@@ -15,68 +15,11 @@ import {
     FileText
 } from 'lucide-react';
 
-export default function ValidationFinale() {
-    const [dossiers, setDossiers] = useState([
-        {
-            id: 201,
-            club: 'Club Robotique ENSET',
-            president: 'Youssef Berrada',
-            titre: 'Hackathon National "ENSET BotChallenge 2027"',
-            categorie: 'Compétition / Hackathon',
-            date: '24 Mars 2027',
-            horaire: '08:30 - 18:30',
-            salleOfficielle: 'AMPHI-A — Amphithéâtre A (250 places)',
-            participants: '120 étudiants',
-            budget: '4 500 MAD',
-            description:
-                'Compétition inter-écoles de robotique autonome avec 3 épreuves techniques et remise des prix en clôture.',
-            visaParrain: 'Pr. A. Benmoussa — Avis favorable',
-            visaAde: 'ADE — Avis favorable, calendrier libre',
-            visaAdmin: 'Administration — Salle AMPHI-A confirmée',
-            statut: 'En attente Vie Estudiantine',
-            decisionFinale: '',
-        },
-        {
-            id: 202,
-            club: 'Club Robotique ENSET',
-            president: 'Youssef Berrada',
-            titre: 'Atelier d’Initiation ROS2 & Capteurs LiDAR',
-            categorie: 'Formation / Atelier',
-            date: '04 Avr 2027',
-            horaire: '14:00 - 17:30',
-            salleOfficielle: 'TP-B2 — Salle TP Automatisme B2 (40 places)',
-            participants: '35 membres',
-            budget: '600 MAD',
-            description:
-                'Session pratique dédiée aux membres de 1ère année sur ROS2 et capteurs LiDAR.',
-            visaParrain: 'Pr. A. Benmoussa — Avis favorable',
-            visaAde: 'ADE — Avis favorable',
-            visaAdmin: 'Administration — Salle TP-B2 confirmée',
-            statut: 'Autorisée (Officiel)',
-            decisionFinale: 'Autorisation officielle accordée par la Vie Estudiantine.',
-        },
-        {
-            id: 203,
-            club: 'Club Robotique ENSET',
-            president: 'Youssef Berrada',
-            titre: 'Conférence : Intelligence Embarquée & Industrie 4.0',
-            categorie: 'Conférence',
-            date: '18 Fév 2027',
-            horaire: '15:00 - 18:00',
-            salleOfficielle: 'CONF-01 — Salle de Conférences (120 places)',
-            participants: '110 étudiants',
-            budget: '0 MAD',
-            description: 'Conférence animée par deux ingénieurs seniors du secteur automobile.',
-            visaParrain: 'Pr. A. Benmoussa — Avis favorable',
-            visaAde: 'ADE — Avis favorable',
-            visaAdmin: 'Administration — Salle CONF-01 confirmée',
-            statut: 'Autorisée (Officiel)',
-            decisionFinale: 'Validée et publiée sur le calendrier officiel ENSET.',
-        },
-    ]);
-
+export default function ValidationFinale({ etape = null, etapeLibelle = null, dossiers = [], clubsActifs = 0 }) {
+    const estEtape3 = etape === 'ETAPE_3_RESPONSABLE_VE';
     const [dossierDetails, setDossierDetails] = useState(null);
     const [observations, setObservations] = useState({});
+    const [boites, setBoites] = useState({});
 
     const handleObservationChange = (id, valeur) => {
         setObservations({ ...observations, [id]: valeur });
@@ -90,22 +33,29 @@ export default function ValidationFinale() {
             return;
         }
 
-        setDossiers(
-            dossiers.map((d) =>
-                d.id === id
-                    ? {
-                          ...d,
-                          statut: nouveauStatut,
-                          decisionFinale:
-                              note ||
-                              'Autorisation officielle accordée par la Responsable de la Vie Estudiantine.',
-                      }
-                    : d
-            )
+        const numeroBoite = (boites[id] || '').trim();
+        if (estEtape3 && nouveauStatut !== 'Refusée' && !numeroBoite) {
+            alert('Indiquez le numéro de la boîte de dépôt du dossier papier.');
+            return;
+        }
+
+        // Étape 3 (Vie Estudiantine) ou 4 (Vice-Directeur / Secrétaire Générale) selon le rôle connecté
+        router.post(
+            `/vie-estudiantine/activites/${id}/decision`,
+            {
+                decision: nouveauStatut === 'Refusée' ? 'REFUSEE' : 'VALIDEE',
+                commentaire: note,
+                numero_boite: numeroBoite,
+                etape,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => setObservations({ ...observations, [id]: '' }),
+            }
         );
     };
 
-    const enAttente = dossiers.filter((d) => d.statut === 'En attente Vie Estudiantine').length;
+    const enAttente = dossiers.filter((d) => d.peutStatuer).length;
     const autorisees = dossiers.filter((d) => d.statut === 'Autorisée (Officiel)').length;
 
     return (
@@ -124,7 +74,10 @@ export default function ValidationFinale() {
                     Supervision & Validation Finale des Activités
                 </h1>
                 <p className="text-sm text-slate-500 mt-1">
-                    Délivrez l’autorisation officielle finale aux activités déjà visées par le Parrain, l’ADE et l’Administration.
+                    {estEtape3
+                        ? 'Étape 3 : réceptionnez le dossier papier (boîte d’activités) puis transmettez la demande au Vice-Directeur.'
+                        : 'Étape 4 : validation définitive conjointe du Vice-Directeur et de la Secrétaire Générale (après confirmation de la salle).'}
+                    {etapeLibelle && ` Vous statuez en tant que : ${etapeLibelle}.`}
                 </p>
             </div>
 
@@ -132,7 +85,7 @@ export default function ValidationFinale() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
-                        <p className="text-xs text-slate-500">En attente d’autorisation finale</p>
+                        <p className="text-xs text-slate-500">En attente de votre visa</p>
                         <p className="text-2xl font-bold text-slate-900 mt-1">{enAttente}</p>
                     </div>
                     <div
@@ -156,7 +109,7 @@ export default function ValidationFinale() {
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
                         <p className="text-xs text-slate-500">Clubs actifs supervisés</p>
-                        <p className="text-2xl font-bold text-slate-900 mt-1">8</p>
+                        <p className="text-2xl font-bold text-slate-900 mt-1">{clubsActifs}</p>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                         <Award className="w-5 h-5" />
@@ -174,7 +127,7 @@ export default function ValidationFinale() {
                         <div>
                             <div className="flex items-center justify-between gap-2 mb-2">
                                 <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                                    {item.club}
+                                    {item.club} • {item.code}
                                 </span>
 
                                 <div className="flex items-center gap-2">
@@ -222,11 +175,33 @@ export default function ValidationFinale() {
 
                             {item.decisionFinale && (
                                 <p className="mt-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
-                                    <strong>Décision Vie Estudiantine :</strong> {item.decisionFinale}
+                                    <strong>Décision enregistrée :</strong> {item.decisionFinale}
                                 </p>
                             )}
 
+                            {item.peutStatuer && !estEtape3 && item.salleEnAttente && (
+                                <p className="mt-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                                    Une demande de salle attend encore sa confirmation (page Gestion des salles).
+                                </p>
+                            )}
+
+                            {item.peutStatuer && estEtape3 && (
+                                <div className="mt-3">
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                                        Numéro de la boîte de dépôt * :
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={boites[item.id] || ''}
+                                        onChange={(e) => setBoites({ ...boites, [item.id]: e.target.value })}
+                                        placeholder="Ex: BOITE-2027-03"
+                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                                    />
+                                </div>
+                            )}
+
                             {/* Zone d'observation finale */}
+                            {item.peutStatuer && (
                             <div className="mt-3">
                                 <label className="block text-xs font-medium text-slate-700 mb-1">
                                     Observation / Visa final (optionnel) :
@@ -235,14 +210,17 @@ export default function ValidationFinale() {
                                     rows={2}
                                     value={observations[item.id] || ''}
                                     onChange={(e) => handleObservationChange(item.id, e.target.value)}
-                                    placeholder="Ajouter une mention sur l'autorisation officielle..."
+                                    placeholder="Ajouter une mention (obligatoire en cas de refus)..."
                                     className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
                                 />
                             </div>
+                            )}
                         </div>
 
                         {/* Boutons d'action */}
                         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2">
+                            {item.peutStatuer && (
+                            <>
                             <button
                                 type="button"
                                 onClick={() => statuerDossier(item.id, 'Refusée')}
@@ -257,13 +235,15 @@ export default function ValidationFinale() {
                                 style={{ backgroundColor: '#1E293B' }}
                                 className="flex-1 py-2 px-3 rounded-lg hover:opacity-90 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
                             >
-                                <Check className="w-3.5 h-3.5" /> Autoriser officiellement
+                                <Check className="w-3.5 h-3.5" /> {estEtape3 ? 'Transmettre au Vice-Directeur' : 'Valider définitivement'}
                             </button>
+                            </>
+                            )}
 
                             {item.statut === 'Autorisée (Officiel)' && (
                                 <button
                                     type="button"
-                                    onClick={() => alert(`Génération du document PDF officiel pour : "${item.titre}" (Module Back-end)`)}
+                                    onClick={() => window.open(`/activites/${item.id}`, '_blank')}
                                     style={{ backgroundColor: '#E1A624' }}
                                     className="py-2 px-3 rounded-lg hover:opacity-90 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
                                     title="Imprimer l'autorisation officielle"
@@ -316,12 +296,14 @@ export default function ValidationFinale() {
                                 <p>1. {dossierDetails.visaParrain}</p>
                                 <p>2. {dossierDetails.visaAde}</p>
                                 <p>3. {dossierDetails.visaAdmin}</p>
+                                <p>4. {dossierDetails.visaVd}</p>
+                                <p>5. {dossierDetails.visaSg}</p>
                             </div>
                         </div>
 
                         <div className="mt-5 flex justify-end gap-2">
                             <button
-                                onClick={() => alert(`Génération du document PDF officiel pour : "${dossierDetails.titre}" (Module Back-end)`)}
+                                onClick={() => window.open(`/activites/${dossierDetails.id}`, '_blank')}
                                 className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Printer className="w-3.5 h-3.5" /> Imprimer la fiche

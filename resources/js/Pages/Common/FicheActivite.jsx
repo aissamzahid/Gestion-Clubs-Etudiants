@@ -1,8 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Calendar, Check, Clock, MapPin, Users, Wallet, XCircle } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, Calendar, Check, Clock, MapPin, Tag, Users, Wallet, XCircle } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import BadgeStatut from '@/Components/BadgeStatut';
-import { activites, clubs } from '@/data/mock';
 import { formatDate, formatHeure } from '@/utils';
 
 const ETAPES = [
@@ -61,22 +60,35 @@ function Info({ icone: Icone, label, children }) {
     );
 }
 
-export default function FicheActivite({ id }) {
-    const activite = activites.find((a) => a.id === id);
+function retour() {
+    if (window.history.length > 1) {
+        window.history.back();
+    } else {
+        router.visit('/calendrier');
+    }
+}
+
+function annuler(activite) {
+    const motif = window.prompt(`Motif de l'annulation de « ${activite.titre} » :`);
+    if (motif && motif.trim()) {
+        router.post(`/activites/${activite.id}/annuler`, { motif }, { preserveScroll: true });
+    }
+}
+
+export default function FicheActivite({ activite = null }) {
 
     if (!activite) {
         return (
             <AppLayout title="Activité introuvable">
                 <Head title="Activité introuvable" />
                 <p className="text-slate-500">Cette activité n'existe pas.</p>
-                <Link href="/historique" className="mt-3 inline-block text-sm font-medium text-enset-700">
-                    ← Retour à l'historique
+                <Link href="/calendrier" className="mt-3 inline-block text-sm font-medium text-enset-700">
+                    ← Retour au calendrier
                 </Link>
             </AppLayout>
         );
     }
 
-    const club = clubs.find((c) => c.id === activite.clubId);
     const echec = ECHECS.includes(activite.statut);
     const memeJour = activite.debut.slice(0, 10) === activite.fin.slice(0, 10);
 
@@ -84,24 +96,37 @@ export default function FicheActivite({ id }) {
         <AppLayout title="Détail de l'activité">
             <Head title={activite.titre} />
 
-            <Link
-                href="/historique"
-                className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-enset-700"
+            <button
+                type="button"
+                onClick={retour}
+                className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-enset-700 cursor-pointer"
             >
                 <ArrowLeft className="h-4 w-4" />
                 Retour
-            </Link>
+            </button>
 
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    {club && (
-                        <Link href={`/clubs/${club.id}`} className="text-sm text-slate-500 hover:text-enset-700">
-                            {club.nom}
-                        </Link>
-                    )}
+                    <Link href={`/clubs/${activite.clubId}`} className="text-sm text-slate-500 hover:text-enset-700">
+                        {activite.club}
+                    </Link>
                     <h2 className="text-2xl font-semibold text-slate-900">{activite.titre}</h2>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                        {activite.code} • {activite.statutLibelle}
+                    </p>
                 </div>
-                <BadgeStatut statut={activite.statut} className="px-3 py-1 text-sm" />
+                <div className="flex items-center gap-2">
+                    <BadgeStatut status={activite.badge} />
+                    {activite.peutAnnuler && (
+                        <button
+                            type="button"
+                            onClick={() => annuler(activite)}
+                            className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                            Annuler l’activité
+                        </button>
+                    )}
+                </div>
             </div>
 
             {echec && (
@@ -133,6 +158,9 @@ export default function FicheActivite({ id }) {
                     <Info icone={MapPin} label="Salle">
                         {activite.salle}
                     </Info>
+                    <Info icone={Tag} label="Type">
+                        {activite.type}
+                    </Info>
                     <Info icone={Wallet} label="Budget">
                         {activite.budget.toLocaleString('fr-FR')} DH
                     </Info>
@@ -140,6 +168,16 @@ export default function FicheActivite({ id }) {
                         {activite.participants} participants
                     </Info>
                     <p className="mt-3 text-sm leading-relaxed text-slate-600">{activite.description}</p>
+                    {activite.objectif && (
+                        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                            <strong>Objectif :</strong> {activite.objectif}
+                        </p>
+                    )}
+                    {activite.bilan && (
+                        <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm leading-relaxed text-emerald-900">
+                            <strong>Bilan :</strong> {activite.bilan}
+                        </p>
+                    )}
                 </div>
 
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
