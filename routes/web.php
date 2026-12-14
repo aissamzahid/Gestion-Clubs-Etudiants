@@ -46,30 +46,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Pages communes à tous les utilisateurs connectés
     Route::get('/test', fn () => Inertia::render('Common/Test'))->name('test');
-    Route::get('/clubs', fn () => Inertia::render('Common/Annuaire'))->name('clubs');
-    Route::get('/clubs/{id}', fn ($id) => Inertia::render('Common/FicheClub', ['id' => (int) $id]))->name('clubs.show');
 
-    // Espace Étudiant (Étudiant, Bureau Club, ADE)
-    Route::middleware('role:ETUDIANT,BUREAU_CLUB,MEMBRE_ADE')->group(function () {
-        Route::get('/etudiant/mes-clubs', fn () => Inertia::render('Etudiant/MesClubs'))->name('etudiant.mes-clubs');
-    });
-
-    // Espace Bureau / Président de Club
-    Route::middleware('role:BUREAU_CLUB')->group(function () {
-        Route::get('/president/membres', fn () => Inertia::render('President/Membres'))
-            ->middleware('permission:membres.manage')
-            ->name('president.membres');
-    });
-
-    // Espace ADE (Étape 2)
-    Route::middleware(['role:MEMBRE_ADE', 'permission:activites.aviser_2'])->group(function () {
-        Route::get('/ade/bureau', fn () => Inertia::render('Ade/Bureau'))->name('ade.bureau');
-    });
-
-    // Espace Administration & Salles (Vice-Directeur, Responsable VE, Secrétaire Générale)
-    Route::get('/administration/controle', fn () => Inertia::render('Administration/Controle'))
-        ->middleware('role:VICE_DIRECTEUR,SECRETAIRE_GENERALE,RESPONSABLE_VIE_ESTUDIANTINE')
-        ->name('administration.controle');
+    // Module Clubs, Membres, Adhésions & Bureaux (Aissam)
+    require __DIR__.'/clubs.php';
 
     // Module Activités, validations et réservations (Abderrahim)
     require __DIR__.'/activites.php';

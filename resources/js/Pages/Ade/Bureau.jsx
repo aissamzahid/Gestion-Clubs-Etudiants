@@ -1,43 +1,34 @@
 import React, { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
-import { Users, Plus, Trash2, Award } from 'lucide-react';
+import { Users, Plus, Trash2, Award, History } from 'lucide-react';
 
-export default function Bureau() {
-    const [membresAde, setMembresAde] = useState([
-        { id: 1, nom: 'Hamza El Idrissi', poste: 'Président ADE', commission: 'Coordination Générale', filiere: '3ème année GL' },
-        { id: 2, nom: 'Nadia Bennani', poste: 'Vice-Présidente', commission: 'Relations Clubs', filiere: '3ème année IISE' },
-        { id: 3, nom: 'Oussama Tazi', poste: 'Trésorier ADE', commission: 'Budget & Subventions', filiere: '2ème année GE' },
-        { id: 4, nom: 'Zineb Chraibi', poste: 'Secrétaire Générale', commission: 'Administration & PV', filiere: '2ème année BDCC' },
-        { id: 5, nom: 'Anas Lahlou', poste: 'Responsable Logistique', commission: 'Matériel & Salles', filiere: '2ème année GM' },
-    ]);
-
-    const [nom, setNom] = useState('');
-    const [poste, setPoste] = useState('');
-    const [commission, setCommission] = useState('Événementiel');
-    const [filiere, setFiliere] = useState('');
+export default function Bureau({
+    mandatCourant = null,
+    membresAde = [],
+    historiqueMandats = [],
+    postes = [],
+    etudiantsDisponibles = [],
+}) {
+    const [etudiantId, setEtudiantId] = useState(etudiantsDisponibles[0]?.id || '');
+    const [posteId, setPosteId] = useState(postes[0]?.id || '');
 
     const ajouterMembre = (e) => {
         e.preventDefault();
-        if (!nom.trim() || !poste.trim()) return;
+        if (!etudiantId || !posteId) return;
 
-        setMembresAde([
-            ...membresAde,
+        router.post(
+            '/ade/bureau',
             {
-                id: Date.now(),
-                nom,
-                poste,
-                commission,
-                filiere: filiere || '2ème année Ingénieur',
+                etudiant_id: Number(etudiantId),
+                poste_id: Number(posteId),
             },
-        ]);
-        setNom('');
-        setPoste('');
-        setFiliere('');
+            { preserveScroll: true }
+        );
     };
 
     const supprimerMembre = (id) => {
-        setMembresAde(membresAde.filter((m) => m.id !== id));
+        router.delete(`/ade/bureau/${id}`, { preserveScroll: true });
     };
 
     return (
@@ -50,7 +41,6 @@ export default function Bureau() {
         >
             <Head title="Bureau ADE — ENSET Mohammedia" />
 
-            {/* En-tête */}
             <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <div
@@ -64,7 +54,7 @@ export default function Bureau() {
                             Bureau de l’Association des Étudiants (ADE)
                         </h1>
                         <p className="text-sm text-slate-500">
-                            Mandat 2026/2027 • Organe fédérateur des clubs de l’ENSET Mohammedia
+                            Mandat {mandatCourant || '—'} • Organe fédérateur des clubs de l’ENSET Mohammedia
                         </p>
                     </div>
                 </div>
@@ -73,46 +63,43 @@ export default function Bureau() {
                     style={{ backgroundColor: '#E1A624' }}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-white self-start sm:self-center"
                 >
-                    <Award className="w-3.5 h-3.5" /> {membresAde.length} membres élus
+                    <Award className="w-3.5 h-3.5" /> {membresAde.length} membre(s) actif(s)
                 </span>
             </div>
 
-            {/* Formulaire d'ajout rapide d'un membre au bureau ADE */}
+            {/* Formulaire d'ajout / mise à jour d'un membre du bureau ADE */}
             <form
                 onSubmit={ajouterMembre}
                 className="bg-white rounded-xl border border-slate-200 p-5 mb-6"
             >
                 <h2 className="text-sm font-bold text-slate-900 mb-3">
-                    Ajouter un responsable au bureau ADE
+                    Affecter ou mettre à jour un responsable au bureau ADE ({mandatCourant || 'Mandat courant'})
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                    <input
-                        type="text"
-                        value={nom}
-                        onChange={(e) => setNom(e.target.value)}
-                        placeholder="Nom complet *"
-                        required
-                        className="px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                    />
-                    <input
-                        type="text"
-                        value={poste}
-                        onChange={(e) => setPoste(e.target.value)}
-                        placeholder="Poste (ex: Resp. Com) *"
-                        required
-                        className="px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                    />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <select
-                        value={commission}
-                        onChange={(e) => setCommission(e.target.value)}
+                        value={etudiantId}
+                        onChange={(e) => setEtudiantId(e.target.value)}
+                        required
                         className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
                     >
-                        <option>Événementiel</option>
-                        <option>Relations Clubs</option>
-                        <option>Matériel & Salles</option>
-                        <option>Budget & Subventions</option>
-                        <option>Communication</option>
+                        {etudiantsDisponibles.map((et) => (
+                            <option key={et.id} value={et.id}>
+                                {et.nom}
+                            </option>
+                        ))}
+                    </select>
+                    <select
+                        value={posteId}
+                        onChange={(e) => setPosteId(e.target.value)}
+                        required
+                        className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    >
+                        {postes.map((p) => (
+                            <option key={p.id} value={p.id}>
+                                {p.libelle}
+                            </option>
+                        ))}
                     </select>
                     <button
                         type="submit"
@@ -120,17 +107,17 @@ export default function Bureau() {
                         className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white text-sm font-semibold hover:opacity-90 cursor-pointer"
                     >
                         <Plus className="w-4 h-4" />
-                        <span>Ajouter</span>
+                        <span>Enregistrer au bureau</span>
                     </button>
                 </div>
             </form>
 
-            {/* Tableau des membres du bureau ADE */}
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            {/* Tableau du bureau ADE courant */}
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden mb-6">
                 <div className="p-5 border-b border-slate-200 flex items-center gap-2">
                     <Users className="w-4 h-4 text-blue-600" />
                     <h2 className="text-base font-bold text-slate-900">
-                        Composition du Bureau Exécutif ADE
+                        Composition du Bureau Exécutif ADE ({mandatCourant || '—'})
                     </h2>
                 </div>
 
@@ -140,45 +127,92 @@ export default function Bureau() {
                             <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                                 <th className="py-3 px-5">Membre</th>
                                 <th className="py-3 px-5">Poste</th>
-                                <th className="py-3 px-5">Commission</th>
                                 <th className="py-3 px-5">Filière</th>
+                                <th className="py-3 px-5">Depuis</th>
                                 <th className="py-3 px-5 text-right">Action</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-sm">
-                            {membresAde.map((m) => (
-                                <tr key={m.id} className="hover:bg-slate-50/80">
-                                    <td className="py-3.5 px-5 font-medium text-slate-900">
-                                        {m.nom}
-                                    </td>
-                                    <td className="py-3.5 px-5">
-                                        <span
-                                            style={{
-                                                backgroundColor: 'rgba(225, 166, 36, 0.15)',
-                                                color: '#9c6f0e',
-                                            }}
-                                            className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                                        >
-                                            {m.poste}
-                                        </span>
-                                    </td>
-                                    <td className="py-3.5 px-5 text-slate-600">{m.commission}</td>
-                                    <td className="py-3.5 px-5 text-slate-500">{m.filiere}</td>
-                                    <td className="py-3.5 px-5 text-right">
-                                        <button
-                                            onClick={() => supprimerMembre(m.id)}
-                                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                            title="Retirer du bureau"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
+                            {membresAde.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} className="py-8 text-center text-xs text-slate-400">
+                                        Aucun membre actif dans le bureau ADE pour ce mandat.
                                     </td>
                                 </tr>
-                            ))}
+                            ) : (
+                                membresAde.map((m) => (
+                                    <tr key={m.id} className="hover:bg-slate-50/80">
+                                        <td className="py-3.5 px-5">
+                                            <p className="font-medium text-slate-900">{m.nom}</p>
+                                            <p className="text-xs text-slate-400">{m.email}</p>
+                                        </td>
+                                        <td className="py-3.5 px-5">
+                                            <span
+                                                style={{
+                                                    backgroundColor: 'rgba(225, 166, 36, 0.15)',
+                                                    color: '#9c6f0e',
+                                                }}
+                                                className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                                            >
+                                                {m.poste}
+                                            </span>
+                                        </td>
+                                        <td className="py-3.5 px-5 text-slate-500 text-xs">{m.filiere}</td>
+                                        <td className="py-3.5 px-5 text-slate-500 text-xs">{m.date_debut}</td>
+                                        <td className="py-3.5 px-5 text-right">
+                                            <button
+                                                type="button"
+                                                onClick={() => supprimerMembre(m.id)}
+                                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                                title="Clôturer le mandat de ce membre"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
                         </tbody>
                     </table>
                 </div>
             </div>
+
+            {/* Historique des mandats ADE */}
+            {historiqueMandats.length > 0 && (
+                <div className="bg-white rounded-xl border border-slate-200 p-5">
+                    <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                        <History className="w-4 h-4 text-amber-600" />
+                        <h2 className="text-sm font-bold text-slate-900">
+                            Historique des Mandats ADE ({historiqueMandats.length})
+                        </h2>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {historiqueMandats.map((bloc) => (
+                            <div key={bloc.mandat} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                                <div className="flex items-center justify-between mb-2.5">
+                                    <span className="text-xs font-bold text-slate-900">Mandat {bloc.mandat}</span>
+                                    {bloc.est_courant && (
+                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700">
+                                            Courant
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="space-y-1.5 text-xs">
+                                    {bloc.membres.map((m) => (
+                                        <div key={m.id} className="flex items-center justify-between">
+                                            <span className="font-medium text-slate-800">{m.nom}</span>
+                                            <span className="text-slate-500">
+                                                {m.poste} ({m.periode})
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
         </AppLayout>
     );
 }
