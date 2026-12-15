@@ -30,7 +30,7 @@ final class Workflow
     /** Décisions possibles à chaque étape */
     public const DECISIONS = [
         self::ETAPE_1 => ['VALIDEE', 'REFUSEE', 'A_REVOIR'],
-        self::ETAPE_2 => ['AVISE', 'REFUSEE', 'A_REVOIR'],
+        self::ETAPE_2 => ['AVISE'],
         self::ETAPE_3 => ['VALIDEE', 'REFUSEE', 'A_REVOIR'],
         self::ETAPE_4_VD => ['VALIDEE', 'REFUSEE'],
         self::ETAPE_4_SG => ['VALIDEE', 'REFUSEE'],
@@ -82,7 +82,7 @@ final class Workflow
 
     public const LIBELLES_DECISIONS = [
         'VALIDEE' => 'Validée',
-        'AVISE' => 'Avis favorable',
+        'AVISE' => 'Réception confirmée',
         'REFUSEE' => 'Refusée',
         'A_REVOIR' => 'Modification demandée',
         'EN_ATTENTE' => 'En attente',

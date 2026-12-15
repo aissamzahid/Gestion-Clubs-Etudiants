@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -66,6 +69,38 @@ class ProfileTest extends TestCase
             ->assertRedirect('/profile');
 
         $this->assertNotNull($user->refresh()->email_verified_at);
+    }
+
+    #[DataProvider('rolesAdministratifs')]
+    public function test_administrative_accounts_can_edit_their_profile_except_the_email(string $roleCode): void
+    {
+        $role = Role::create(['code' => $roleCode, 'libelle' => $roleCode]);
+        $user = User::factory()->create(['role_id' => $role->id]);
+        $emailInitial = $user->email;
+
+        $this->actingAs($user)->get('/profile')->assertInertia(
+            fn (AssertableInertia $page) => $page->component('Profile/Edit')->where('canEditOwnEmail', false)
+        );
+
+        $this->patch('/profile', ['name' => 'Service Test', 'email' => 'autre@example.com'])
+            ->assertSessionHasErrors('email');
+        $this->assertSame($emailInitial, $user->refresh()->email);
+
+        $this->patch('/profile', ['name' => 'Service Test', 'telephone' => '0661000098'])
+            ->assertSessionHasNoErrors()->assertRedirect('/profile');
+        $this->assertSame('0661000098', $user->refresh()->telephone);
+        $this->assertSame($emailInitial, $user->email);
+        $this->assertNotNull($user->email_verified_at);
+    }
+
+    public static function rolesAdministratifs(): array
+    {
+        return [
+            [Role::ADMIN],
+            [Role::RESPONSABLE_VIE_ESTUDIANTINE],
+            [Role::VICE_DIRECTEUR],
+            [Role::SECRETAIRE_GENERALE],
+        ];
     }
 
     public function test_user_can_delete_their_account(): void

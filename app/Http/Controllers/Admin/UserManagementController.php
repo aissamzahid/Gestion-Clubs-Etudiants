@@ -3,20 +3,30 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Club;
+use App\Models\Mandat;
+use App\Models\MembreBureauClub;
 use App\Models\Notification;
+use App\Models\Poste;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Activites\RegleMetierException;
+use App\Services\Clubs\ServiceMembres;
 use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class UserManagementController extends Controller
 {
+    public function __construct(private readonly ServiceMembres $membres) {}
+
     public function index(Request $request): Response
     {
         $search = trim((string) $request->query('q', ''));
@@ -36,6 +46,18 @@ class UserManagementController extends Controller
             ->when($statut === 'inactif', fn ($q) => $q->where('est_actif', false))
             ->orderBy('id');
 
+        $mandat = Mandat::where('est_courant', true)->orderByDesc('date_debut')->first(['id', 'libelle']);
+        $bureauxCourants = $mandat
+            ? MembreBureauClub::with(['club', 'etudiant', 'poste'])->where('mandat_id', $mandat->id)->where('est_actif', true)->get()
+            : collect();
+        $affectationsParCompte = $bureauxCourants->groupBy('etudiant.utilisateur_id');
+        $presidents = $bureauxCourants->filter(fn (MembreBureauClub $membre) => $membre->poste?->code === Poste::PRESIDENT)
+            ->keyBy('club_id')->map(fn (MembreBureauClub $membre) => [
+                'id' => $membre->id,
+                'utilisateur_id' => $membre->etudiant?->utilisateur_id,
+                'nom' => trim($membre->etudiant?->prenom.' '.$membre->etudiant?->nom),
+            ]);
+
         $users = $query->get()->map(fn (User $u) => [
             'id' => $u->id,
             'nom' => $u->nom,
@@ -46,6 +68,12 @@ class UserManagementController extends Controller
             'est_actif' => (bool) $u->est_actif,
             'derniere_connexion' => $u->derniere_connexion?->format('d/m/Y H:i'),
             'role_id' => $u->role_id,
+            'bureaux' => $affectationsParCompte->get($u->id, collect())->map(fn (MembreBureauClub $membre) => [
+                'club_id' => $membre->club_id,
+                'club' => $membre->club?->sigle,
+                'poste_id' => $membre->poste_id,
+                'poste' => $membre->poste?->libelle,
+            ]),
             'role' => $u->role ? [
                 'id' => $u->role->id,
                 'code' => $u->role->code,
@@ -65,6 +93,13 @@ class UserManagementController extends Controller
         return Inertia::render('Admin/Utilisateurs', [
             'users' => $users,
             'roles' => $roles,
+            'bureau' => [
+                'mandat' => $mandat,
+                'clubs' => Club::where('statut', Club::STATUT_ACTIF)->orderBy('nom')->get(['id', 'nom', 'sigle']),
+                'postes' => Poste::whereIn('portee', [Poste::PORTEE_CLUB, Poste::PORTEE_COMMUN])
+                    ->orderBy('niveau_hierarchique')->get(['id', 'code', 'libelle']),
+                'presidents' => $presidents,
+            ],
             'kpis' => $kpis,
             'filters' => [
                 'q' => $search,
@@ -84,9 +119,10 @@ class UserManagementController extends Controller
             'role_id' => ['required', 'integer', 'exists:roles,id'],
             'password' => ['required', Password::defaults()],
             'est_actif' => ['boolean'],
+            ...$this->reglesAffectation($request),
         ]);
 
-        $user = User::create([
+        $payload = [
             'nom' => $validated['nom'],
             'prenom' => $validated['prenom'],
             'email' => $validated['email'],
@@ -95,7 +131,14 @@ class UserManagementController extends Controller
             'mot_de_passe' => Hash::make($validated['password']),
             'est_actif' => $validated['est_actif'] ?? true,
             'email_verified_at' => now(),
-        ]);
+        ];
+
+        $user = DB::transaction(function () use ($payload, $validated, $request) {
+            $user = User::create($payload);
+            $this->affecterBureau($request->user(), $user, $validated);
+
+            return $user;
+        }, 3);
 
         $user->load('role');
 
@@ -136,6 +179,7 @@ class UserManagementController extends Controller
             'role_id' => ['required', 'integer', 'exists:roles,id'],
             'est_actif' => ['required', 'boolean'],
             'password' => ['nullable', Password::defaults()],
+            ...$this->reglesAffectation($request),
         ]);
 
         $newRole = Role::findOrFail($validated['role_id']);
@@ -165,7 +209,21 @@ class UserManagementController extends Controller
             $payload['mot_de_passe'] = Hash::make($validated['password']);
         }
 
-        $utilisateur->update($payload);
+        DB::transaction(function () use ($utilisateur, $payload, $validated, $request, $oldRoleCode, $newRole) {
+            $compte = User::lockForUpdate()->findOrFail($utilisateur->id);
+            $this->affecterBureau($request->user(), $compte, $validated);
+            $compte->fill($payload);
+            if ($compte->isDirty('email')) {
+                $compte->email_verified_at = null;
+                AuditLogger::log('EMAIL_COMPTE_MODIFIE', 'utilisateurs', $compte->id,
+                    'Adresse du compte modifiée de '.$compte->getOriginal('email').' à '.$compte->email, $request->user()->id);
+            }
+            $compte->save();
+
+            if ($oldRoleCode === Role::BUREAU_CLUB && $newRole->code !== Role::BUREAU_CLUB) {
+                $this->membres->cloturerBureauxCourants($compte);
+            }
+        }, 3);
 
         AuditLogger::log(
             action: 'UTILISATEUR_MODIFIE',
@@ -240,5 +298,41 @@ class UserManagementController extends Controller
             ->where('id', '!=', $userId)
             ->whereHas('role', fn ($q) => $q->where('code', Role::ADMIN))
             ->count();
+    }
+
+    private function reglesAffectation(Request $request): array
+    {
+        $bureau = Role::where('id', (int) $request->input('role_id'))->where('code', Role::BUREAU_CLUB)->exists();
+        $selection = [Rule::excludeIf(! $bureau), 'required', 'integer'];
+
+        return [
+            'club_id' => [...$selection, 'exists:clubs,id'],
+            'poste_id' => [...$selection, 'exists:postes,id'],
+            'mandat_id' => [...$selection, 'exists:mandats,id'],
+            'presidence_a_remplacer' => [Rule::excludeIf(! $bureau), 'nullable', 'integer'],
+        ];
+    }
+
+    private function affecterBureau(User $acteur, User $compte, array $validated): void
+    {
+        if (! isset($validated['club_id'])) {
+            return;
+        }
+
+        try {
+            $membre = $this->membres->affecterCompteAuBureau(
+                $acteur,
+                $compte,
+                (int) $validated['club_id'],
+                (int) $validated['poste_id'],
+                (int) $validated['mandat_id'],
+                isset($validated['presidence_a_remplacer']) ? (int) $validated['presidence_a_remplacer'] : null,
+            );
+        } catch (RegleMetierException $e) {
+            throw ValidationException::withMessages(['club_id' => $e->getMessage()]);
+        }
+
+        AuditLogger::log('BUREAU_POSTE_MODIFIE', 'membres_bureau_club', $membre->id,
+            "Compte #{$compte->id}, club #{$membre->club_id}, poste #{$membre->poste_id}, mandat #{$membre->mandat_id}", $acteur->id);
     }
 }

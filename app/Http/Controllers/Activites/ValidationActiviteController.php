@@ -58,9 +58,9 @@ class ValidationActiviteController extends Controller
 
     // ---- Étape 2 ------------------------------------------------------
 
-    public function coordinationAde(): Response
+    public function coordinationAde(Request $request): Response
     {
-        return Inertia::render('Ade/Coordination', $this->lectures->coordinationAde());
+        return Inertia::render('Ade/Coordination', $this->lectures->coordinationAde($request->user()));
     }
 
     public function avisAde(Request $request, int $id): RedirectResponse
@@ -78,9 +78,7 @@ class ValidationActiviteController extends Controller
     public function decisionFinale(Request $request, int $id): RedirectResponse
     {
         $user = $request->user();
-        // L'étape dépend du rôle ; l'ADMIN précise l'étape dans la requête.
-        $etape = $this->lectures->etapeDe($user)
-            ?? ($user->isAdmin() ? $request->input('etape', Workflow::ETAPE_3) : null);
+        $etape = $this->lectures->etapeDe($user);
 
         abort_unless(in_array($etape, [Workflow::ETAPE_3, Workflow::ETAPE_4_VD, Workflow::ETAPE_4_SG], true), 403);
 
@@ -97,11 +95,15 @@ class ValidationActiviteController extends Controller
             'numero_boite' => ['nullable', 'string', 'max:50'],
         ]);
 
+        $visaFinal = $d['decision'] === 'VALIDEE' && in_array($etape, [Workflow::ETAPE_4_VD, Workflow::ETAPE_4_SG], true);
+
         return $this->executer(
             fn () => $this->activites->decider(
                 $request->user(), $id, $etape, $d['decision'], $d['commentaire'] ?? null, $d['numero_boite'] ?? null
             ),
-            fn (string $nouveauStatut) => 'Demande '.self::LIBELLES[$d['decision']].' — '.Workflow::libelle($nouveauStatut).'.',
+            fn (string $nouveauStatut) => $visaFinal && $nouveauStatut !== 'VALIDEE_DEFINITIVE'
+                ? 'Votre visa a été enregistré. Le dossier attend le second visa.'
+                : 'Demande '.self::LIBELLES[$d['decision']].' — '.Workflow::libelle($nouveauStatut).'.',
             ['DECISION_'.$etape, 'activites', $id, trim($d['decision'].' '.($d['commentaire'] ?? ''))]
         );
     }

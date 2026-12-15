@@ -62,11 +62,8 @@ class ServiceClubs
         $estAdministration = $acteur->isAdmin()
             || $acteur->hasRole('RESPONSABLE_VIE_ESTUDIANTINE', 'VICE_DIRECTEUR', 'SECRETAIRE_GENERALE');
 
-        if (! $estAdministration) {
-            $clubBureau = $this->perimetre->clubDuBureau($acteur->id);
-            if (! $clubBureau || (int) $clubBureau->id !== $club->id) {
-                throw new RegleMetierException('Vous ne pouvez modifier que les informations de votre propre club.');
-            }
+        if (! $estAdministration && ! $this->perimetre->clubDuBureau($acteur->id, $clubId)) {
+            throw new RegleMetierException('Vous ne pouvez modifier que les informations de votre propre club.');
         }
 
         if (isset($donnees['nom'])) {

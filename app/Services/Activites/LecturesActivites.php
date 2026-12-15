@@ -48,8 +48,8 @@ class LecturesActivites
                   FROM membres_bureau_club mbc
                   JOIN etudiants e ON e.id = mbc.etudiant_id
                   JOIN postes p ON p.id = mbc.poste_id
-                 WHERE mbc.club_id = a.club_id AND mbc.mandat_id = a.mandat_id AND mbc.est_actif = 1
-                 ORDER BY p.niveau_hierarchique LIMIT 1) AS president,
+                 WHERE mbc.club_id = a.club_id AND mbc.mandat_id = a.mandat_id AND mbc.est_actif = 1 AND p.code = 'PRES'
+                 ORDER BY mbc.id LIMIT 1) AS president,
                (SELECT GROUP_CONCAT(CONCAT(s.code_salle, ' — ', s.nom, ' (', s.capacite, ' places)') SEPARATOR ', ')
                   FROM reservations_salles r JOIN salles s ON s.id = r.salle_id
                  WHERE r.activite_id = a.id AND r.statut = 'CONFIRMEE') AS salles_confirmees,
@@ -311,8 +311,8 @@ class LecturesActivites
                        JOIN etudiants e ON e.id = mbc.etudiant_id
                        JOIN postes p ON p.id = mbc.poste_id
                        JOIN mandats m ON m.id = mbc.mandat_id AND m.est_courant = 1
-                      WHERE mbc.club_id = c.id AND mbc.est_actif = 1
-                      ORDER BY p.niveau_hierarchique LIMIT 1) AS president
+                      WHERE mbc.club_id = c.id AND mbc.est_actif = 1 AND p.code = 'PRES'
+                      ORDER BY mbc.id LIMIT 1) AS president
                FROM clubs c WHERE c.id IN ({$in}) ORDER BY c.nom",
             $clubIds
         );
@@ -325,7 +325,8 @@ class LecturesActivites
         );
         $decisions = $this->decisions(array_map(fn ($a) => $a->id, $activites));
 
-        $demandes = array_map(function ($a) use ($decisions) {
+        $peutStatuer = $user->hasRole(Role::MARRAINE_PARRAIN);
+        $demandes = array_map(function ($a) use ($decisions, $peutStatuer) {
             $d1 = $this->derniere($decisions[$a->id] ?? [], Workflow::ETAPE_1);
             $s = $a->statut_workflow;
 
@@ -347,7 +348,7 @@ class LecturesActivites
                 },
                 'etape' => Workflow::libelle($s),
                 'remarque' => $d1?->commentaire ?? '',
-                'peutStatuer' => $s === 'EN_ATTENTE_PARRAIN',
+                'peutStatuer' => $peutStatuer && $s === 'EN_ATTENTE_PARRAIN',
             ];
         }, $activites);
 
@@ -360,6 +361,7 @@ class LecturesActivites
             'resume' => sprintf('%d participants — %s', $a->nb_participants_reel, $a->bilan_activite),
             'fichier' => $a->fichier_bilan,
             'statut' => $a->statut_workflow === 'REALISEE' ? 'À viser' : 'Visé',
+            'peutViser' => $peutStatuer && $a->statut_workflow === 'REALISEE',
         ], $this->activites(
             "a.club_id IN ({$in}) AND a.statut_workflow IN ('REALISEE', 'ARCHIVEE')",
             $clubIds,
@@ -395,7 +397,7 @@ class LecturesActivites
     // Étape 2 : ADE
     // ------------------------------------------------------------------
 
-    public function coordinationAde(): array
+    public function coordinationAde(User $user): array
     {
         if (! $this->baseDisponible()) {
             return ['activites' => []];
@@ -408,7 +410,9 @@ class LecturesActivites
         );
         $decisions = $this->decisions(array_map(fn ($a) => $a->id, $activites));
 
-        return ['activites' => array_map(function ($a) use ($decisions) {
+        $peutAccuserReception = $user->hasRole(Role::MEMBRE_ADE);
+
+        return ['activites' => array_map(function ($a) use ($decisions, $peutAccuserReception) {
             $d = $decisions[$a->id] ?? [];
             $d2 = $this->derniere($d, Workflow::ETAPE_2);
             $enAttente = $a->statut_workflow === 'VALIDEE_PARRAIN';
@@ -433,10 +437,10 @@ class LecturesActivites
                     $enAttente => 'En attente ADE',
                     $d2?->decision === 'A_REVOIR' => 'Report demandé',
                     $d2?->decision === 'REFUSEE' => 'Refusée',
-                    default => 'Validée ADE',
+                    default => 'ADE informée',
                 },
                 'remarque' => $d2?->commentaire ?? '',
-                'peutStatuer' => $enAttente,
+                'peutStatuer' => $peutAccuserReception && $enAttente,
             ];
         }, $activites)];
     }
@@ -458,7 +462,7 @@ class LecturesActivites
 
     public function validationFinale(User $user): array
     {
-        $etape = $this->etapeDe($user) ?? ($user->isAdmin() ? Workflow::ETAPE_3 : null);
+        $etape = $this->etapeDe($user);
         $etapesVisibles = $etape === Workflow::ETAPE_3
             ? [Workflow::ETAPE_3]
             : [Workflow::ETAPE_4_VD, Workflow::ETAPE_4_SG];
@@ -683,7 +687,7 @@ class LecturesActivites
 
         usort($evenements, fn ($x, $y) => strcmp($y['date'], $x['date']));
 
-        $club = $this->perimetre->clubDuBureau($user->id);
+        $club = $this->perimetre->clubDuBureau($user->id, (int) $a->club_id);
 
         return [
             'id' => (int) $a->id,
@@ -705,7 +709,7 @@ class LecturesActivites
             'bilan' => $a->bilan_activite,
             'historique' => $evenements,
             'peutAnnuler' => in_array($a->statut_workflow, Workflow::ANNULABLES, true)
-                && ($user->isAdmin() || ($club && (int) $club->id === (int) $a->club_id)),
+                && ($user->isAdmin() || ($user->hasRole(Role::BUREAU_CLUB) && $club !== null)),
         ];
     }
 

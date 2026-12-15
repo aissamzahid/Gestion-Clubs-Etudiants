@@ -15,8 +15,27 @@ import {
     FileText
 } from 'lucide-react';
 
-export default function ValidationFinale({ etape = null, etapeLibelle = null, dossiers = [], clubsActifs = 0 }) {
+const pagesParRole = {
+    ETAPE_3_RESPONSABLE_VE: {
+        titre: 'Dépôt des dossiers',
+        description: 'Confirmez le dépôt du dossier papier et transmettez-le au Vice-Directeur.',
+    },
+    ETAPE_4_VICE_DIRECTEUR: {
+        titre: 'Visa du Vice-Directeur',
+        description: 'Traitez la demande de salle, puis donnez votre visa. L’autorisation devient définitive après les deux visas.',
+    },
+    ETAPE_4_SECRETAIRE_GENERALE: {
+        titre: 'Visa de la Secrétaire Générale',
+        description: 'Examinez les dossiers transmis à la direction et donnez votre visa. L’autorisation devient définitive après les deux visas.',
+    },
+};
+
+export default function ValidationFinale({ etape = null, dossiers = [], clubsActifs = 0 }) {
     const estEtape3 = etape === 'ETAPE_3_RESPONSABLE_VE';
+    const { titre, description } = pagesParRole[etape] ?? {
+        titre: 'Suivi des dossiers',
+        description: 'Consultez les dossiers et leurs décisions.',
+    };
     const [dossierDetails, setDossierDetails] = useState(null);
     const [observations, setObservations] = useState({});
     const [boites, setBoites] = useState({});
@@ -39,14 +58,12 @@ export default function ValidationFinale({ etape = null, etapeLibelle = null, do
             return;
         }
 
-        // Étape 3 (Vie Estudiantine) ou 4 (Vice-Directeur / Secrétaire Générale) selon le rôle connecté
         router.post(
             `/vie-estudiantine/activites/${id}/decision`,
             {
                 decision: nouveauStatut === 'Refusée' ? 'REFUSEE' : 'VALIDEE',
                 commentaire: note,
                 numero_boite: numeroBoite,
-                etape,
             },
             {
                 preserveScroll: true,
@@ -60,24 +77,18 @@ export default function ValidationFinale({ etape = null, etapeLibelle = null, do
 
     return (
         <AppLayout
-            title="Validation Finale"
-            breadcrumbs={[
-                { label: 'Espace Vie Estudiantine' },
-                { label: 'Validation Finale' },
-            ]}
+            title={titre}
+            breadcrumbs={[{ label: titre }]}
         >
-            <Head title="Validation Finale — Vie Estudiantine" />
+            <Head title={`${titre} — ENSET`} />
 
             {/* En-tête */}
             <div className="mb-6">
                 <h1 className="text-2xl font-bold text-slate-900">
-                    Supervision & Validation Finale des Activités
+                    {titre}
                 </h1>
                 <p className="text-sm text-slate-500 mt-1">
-                    {estEtape3
-                        ? 'Étape 3 : réceptionnez le dossier papier (boîte d’activités) puis transmettez la demande au Vice-Directeur.'
-                        : 'Étape 4 : validation définitive conjointe du Vice-Directeur et de la Secrétaire Générale (après confirmation de la salle).'}
-                    {etapeLibelle && ` Vous statuez en tant que : ${etapeLibelle}.`}
+                    {description}
                 </p>
             </div>
 
@@ -85,8 +96,8 @@ export default function ValidationFinale({ etape = null, etapeLibelle = null, do
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
-                        <p className="text-xs text-slate-500">En attente de votre visa</p>
-                        <p className="text-2xl font-bold text-slate-900 mt-1">{enAttente}</p>
+                        <p className="text-xs text-slate-500">{estEtape3 ? 'Dossiers à transmettre' : (etape ? 'En attente de votre visa' : 'Dossiers affichés')}</p>
+                        <p className="text-2xl font-bold text-slate-900 mt-1">{etape ? enAttente : dossiers.length}</p>
                     </div>
                     <div
                         style={{ backgroundColor: 'rgba(225, 166, 36, 0.15)', color: '#E1A624' }}
@@ -200,11 +211,11 @@ export default function ValidationFinale({ etape = null, etapeLibelle = null, do
                                 </div>
                             )}
 
-                            {/* Zone d'observation finale */}
+                            {/* Observation sur le dossier */}
                             {item.peutStatuer && (
                             <div className="mt-3">
                                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                                    Observation / Visa final (optionnel) :
+                                    Observation
                                 </label>
                                 <textarea
                                     rows={2}
@@ -235,7 +246,7 @@ export default function ValidationFinale({ etape = null, etapeLibelle = null, do
                                 style={{ backgroundColor: '#1E293B' }}
                                 className="flex-1 py-2 px-3 rounded-lg hover:opacity-90 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
                             >
-                                <Check className="w-3.5 h-3.5" /> {estEtape3 ? 'Transmettre au Vice-Directeur' : 'Valider définitivement'}
+                                <Check className="w-3.5 h-3.5" /> {estEtape3 ? 'Transmettre au Vice-Directeur' : 'Donner mon visa'}
                             </button>
                             </>
                             )}

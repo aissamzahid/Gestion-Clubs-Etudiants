@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Activites;
 
 use App\Http\Controllers\Controller;
 use App\Services\Activites\LecturesActivites;
+use App\Services\Activites\Perimetre;
 use App\Services\Activites\RegleMetierException;
 use App\Services\Activites\ServiceActivites;
 use App\Support\AuditLogger;
@@ -22,6 +23,7 @@ class EspacePresidentController extends Controller
     public function __construct(
         private readonly ServiceActivites $activites,
         private readonly LecturesActivites $lectures,
+        private readonly Perimetre $perimetre,
     ) {
     }
 
@@ -35,9 +37,20 @@ class EspacePresidentController extends Controller
         return Inertia::render('President/NouvelleActivite', $this->lectures->formulaireNouvelleActivite($request->user()));
     }
 
+    public function selectionnerClub(Request $request): RedirectResponse
+    {
+        $donnees = $request->validate(['club_id' => ['required', 'integer']]);
+        $clubId = (int) $donnees['club_id'];
+        abort_unless($this->perimetre->clubDuBureau($request->user()->id, $clubId), 403);
+        $request->session()->put('club_bureau_actif', $clubId);
+
+        return redirect()->route('president.dashboard');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $d = $request->validate([
+            'club_id' => ['nullable', 'integer'],
             'titre' => ['required', 'string', 'max:180'],
             'type_activite_id' => ['required', 'integer'],
             'date' => ['required', 'date_format:Y-m-d', 'after:today'],
@@ -56,6 +69,7 @@ class EspacePresidentController extends Controller
 
         try {
             $r = $this->activites->proposer($request->user(), [
+                'club_id' => isset($d['club_id']) ? (int) $d['club_id'] : null,
                 'type_activite_id' => (int) $d['type_activite_id'],
                 'titre' => $d['titre'],
                 'description' => $d['description'],
@@ -72,6 +86,9 @@ class EspacePresidentController extends Controller
         }
 
         AuditLogger::log('ACTIVITE_PROPOSEE', 'activites', $r['id'], "Demande {$r['code']} soumise au parrain");
+        if (isset($d['club_id'])) {
+            $request->session()->put('club_bureau_actif', (int) $d['club_id']);
+        }
 
         $redirection = redirect()
             ->route('president.dashboard')

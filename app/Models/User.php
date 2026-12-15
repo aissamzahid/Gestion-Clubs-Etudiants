@@ -147,6 +147,16 @@ class User extends Authenticatable
         return (bool) $this->est_actif;
     }
 
+    public function canEditOwnEmail(): bool
+    {
+        return ! $this->hasRole(
+            Role::ADMIN,
+            Role::RESPONSABLE_VIE_ESTUDIANTINE,
+            Role::VICE_DIRECTEUR,
+            Role::SECRETAIRE_GENERALE,
+        );
+    }
+
     public function hasRole(string ...$roles): bool
     {
         $code = $this->role_code;

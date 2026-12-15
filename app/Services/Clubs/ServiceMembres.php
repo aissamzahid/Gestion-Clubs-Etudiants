@@ -10,9 +10,11 @@ use App\Models\MembreAde;
 use App\Models\MembreBureauClub;
 use App\Models\Notification;
 use App\Models\Poste;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Activites\Perimetre;
 use App\Services\Activites\RegleMetierException;
+use App\Support\AuditLogger;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -135,18 +137,14 @@ class ServiceMembres
             throw new RegleMetierException('Cette adhésion est déjà clôturée.');
         }
 
-        return DB::transaction(function () use ($adhesion, $etudiant) {
+        return DB::transaction(function () use ($adhesion) {
             $adhesion->statut = Adhesion::STATUT_EXPIREE;
             $adhesion->save();
 
-            MembreBureauClub::where('club_id', $adhesion->club_id)
-                ->where('etudiant_id', $etudiant->id)
-                ->where('mandat_id', $adhesion->mandat_id)
-                ->where('est_actif', true)
-                ->update([
-                    'est_actif' => false,
-                    'date_fin' => now()->toDateString(),
-                ]);
+            $membre = $this->membreActifPourAdhesion($adhesion);
+            if ($membre) {
+                $this->cloturerPosteBureau($membre);
+            }
 
             return $adhesion;
         });
@@ -200,19 +198,17 @@ class ServiceMembres
 
         $this->exigerAutorisationClub($acteur, (int) $adhesion->club_id);
 
-        return DB::transaction(function () use ($adhesion, $statut) {
+        return DB::transaction(function () use ($acteur, $adhesion, $statut) {
+            $membre = $statut === Adhesion::STATUT_EXPIREE ? $this->membreActifPourAdhesion($adhesion) : null;
+            if ($membre?->poste?->code === Poste::PRESIDENT && ! $acteur->isAdmin()) {
+                throw new RegleMetierException('Seul l’administrateur peut mettre fin à l’adhésion du président en exercice.');
+            }
+
             $adhesion->statut = $statut;
             $adhesion->save();
 
-            if ($statut === Adhesion::STATUT_EXPIREE) {
-                MembreBureauClub::where('club_id', $adhesion->club_id)
-                    ->where('etudiant_id', $adhesion->etudiant_id)
-                    ->where('mandat_id', $adhesion->mandat_id)
-                    ->where('est_actif', true)
-                    ->update([
-                        'est_actif' => false,
-                        'date_fin' => now()->toDateString(),
-                    ]);
+            if ($membre) {
+                $this->cloturerPosteBureau($membre);
             }
 
             return $adhesion;
@@ -248,56 +244,155 @@ class ServiceMembres
      * Attribue ou modifie un poste au sein du bureau du club pour le mandat courant.
      * Si $posteId est null, l'étudiant devient simple membre actif (le poste en cours est clôturé).
      */
-    public function attribuerPosteBureau(User $acteur, int $clubId, int $etudiantId, ?int $posteId): ?MembreBureauClub
-    {
+    public function attribuerPosteBureau(
+        User $acteur,
+        int $clubId,
+        int $etudiantId,
+        ?int $posteId,
+        ?int $mandatAttendu = null,
+        ?int $presidenceARemplacer = null,
+    ): ?MembreBureauClub {
         $this->exigerAutorisationClub($acteur, $clubId);
-        $mandatId = $this->perimetre->mandatCourantId();
 
-        $adhesionValide = Adhesion::where('club_id', $clubId)
-            ->where('etudiant_id', $etudiantId)
-            ->where('mandat_id', $mandatId)
-            ->where('statut', Adhesion::STATUT_VALIDEE)
-            ->exists();
+        return DB::transaction(function () use ($acteur, $clubId, $etudiantId, $posteId, $mandatAttendu, $presidenceARemplacer) {
+            $club = Club::lockForUpdate()->findOrFail($clubId);
+            $mandat = Mandat::where('est_courant', true)->orderByDesc('date_debut')->lockForUpdate()->first();
 
-        if (! $adhesionValide) {
-            throw new RegleMetierException('Seul un membre ayant une adhésion validée pour le mandat courant peut intégrer le bureau.');
-        }
+            if (! $mandat || ($mandatAttendu !== null && $mandatAttendu !== (int) $mandat->id)) {
+                throw new RegleMetierException('Le mandat courant a changé ou n’est pas défini. Actualisez la page.');
+            }
 
-        if ($posteId === null) {
-            MembreBureauClub::where('club_id', $clubId)
+            $adhesion = Adhesion::where('club_id', $clubId)
                 ->where('etudiant_id', $etudiantId)
-                ->where('mandat_id', $mandatId)
-                ->where('est_actif', true)
-                ->update([
-                    'est_actif' => false,
-                    'date_fin' => now()->toDateString(),
-                ]);
+                ->where('mandat_id', $mandat->id)
+                ->lockForUpdate()
+                ->first();
 
-            return null;
-        }
+            if ($adhesion?->statut !== Adhesion::STATUT_VALIDEE) {
+                throw new RegleMetierException('L’étudiant doit avoir une adhésion validée dans ce club pour le mandat courant.');
+            }
 
-        $poste = Poste::find($posteId);
-        if (! $poste || ! in_array($poste->portee, [Poste::PORTEE_CLUB, Poste::PORTEE_COMMUN], true)) {
-            throw new RegleMetierException('Ce poste n’est pas applicable au bureau d’un club.');
-        }
-
-        $mandat = Mandat::findOrFail($mandatId);
-
-        return MembreBureauClub::updateOrCreate(
-            [
+            $membre = MembreBureauClub::firstOrNew([
                 'club_id' => $clubId,
                 'etudiant_id' => $etudiantId,
-                'mandat_id' => $mandatId,
-            ],
-            [
+                'mandat_id' => $mandat->id,
+            ]);
+            $poste = $posteId === null ? null : Poste::find($posteId);
+            if ($posteId !== null && (! $poste || ! in_array($poste->portee, [Poste::PORTEE_CLUB, Poste::PORTEE_COMMUN], true))) {
+                throw new RegleMetierException('Ce poste n’est pas applicable au bureau d’un club.');
+            }
+
+            $exercePresidence = $membre->est_actif && $membre->poste?->code === Poste::PRESIDENT;
+            if (! $acteur->isAdmin() && ($exercePresidence || $poste?->code === Poste::PRESIDENT)) {
+                throw new RegleMetierException('Seul l’administrateur peut attribuer ou modifier la présidence d’un club.');
+            }
+
+            if (! $poste) {
+                if ($membre->est_actif) {
+                    $this->cloturerPosteBureau($membre);
+                }
+
+                return null;
+            }
+
+            if ($club->statut !== Club::STATUT_ACTIF) {
+                throw new RegleMetierException('L’attribution d’un poste est réservée aux clubs actifs.');
+            }
+
+            if ($poste->code === Poste::PRESIDENT) {
+                $this->transfererPresidence($acteur, $membre, $poste, $presidenceARemplacer);
+            }
+
+            if ($membre->est_actif && (int) $membre->poste_id === (int) $poste->id) {
+                return $membre;
+            }
+
+            $membre->fill([
                 'poste_id' => $poste->id,
-                'date_debut' => now()->toDateString() < $mandat->date_debut->toDateString()
-                    ? $mandat->date_debut->toDateString()
-                    : now()->toDateString(),
+                'date_debut' => max(now()->toDateString(), $mandat->date_debut->toDateString()),
                 'date_fin' => null,
                 'est_actif' => true,
-            ]
+            ])->save();
+
+            return $membre;
+        });
+    }
+
+    public function affecterCompteAuBureau(User $acteur, User $compte, int $clubId, int $posteId, int $mandatId, ?int $presidenceARemplacer): MembreBureauClub
+    {
+        $etudiant = Etudiant::where('utilisateur_id', $compte->id)->first()
+            ?? Etudiant::whereNull('utilisateur_id')->where('email', $compte->email)->lockForUpdate()->first();
+
+        if (! $etudiant) {
+            throw new RegleMetierException('Ce compte doit être lié à un étudiant ayant une adhésion validée dans ce club.');
+        }
+
+        $membre = $this->attribuerPosteBureau($acteur, $clubId, $etudiant->id, $posteId, $mandatId, $presidenceARemplacer);
+        if ($etudiant->utilisateur_id === null) {
+            $etudiant->update(['utilisateur_id' => $compte->id]);
+        }
+
+        return $membre;
+    }
+
+    public function cloturerBureauxCourants(User $compte): void
+    {
+        MembreBureauClub::whereHas('etudiant', fn ($query) => $query->where('utilisateur_id', $compte->id))
+            ->whereHas('mandat', fn ($query) => $query->where('est_courant', true))
+            ->where('est_actif', true)
+            ->get()
+            ->each(fn (MembreBureauClub $membre) => $this->cloturerPosteBureau($membre));
+    }
+
+    private function transfererPresidence(User $acteur, MembreBureauClub $membre, Poste $poste, ?int $presidenceARemplacer): void
+    {
+        $sortants = MembreBureauClub::where('club_id', $membre->club_id)
+            ->where('mandat_id', $membre->mandat_id)
+            ->where('poste_id', $poste->id)
+            ->where('etudiant_id', '!=', $membre->etudiant_id)
+            ->where('est_actif', true)
+            ->lockForUpdate()
+            ->get();
+
+        if ($sortants->isEmpty() && $presidenceARemplacer === null) {
+            return;
+        }
+
+        $sortant = $sortants->first();
+        if ($sortants->count() !== 1 || (int) $sortant->id !== $presidenceARemplacer) {
+            throw new RegleMetierException('Confirmez le remplacement de la présidence en cours depuis la gestion des utilisateurs.');
+        }
+
+        $this->cloturerPosteBureau($sortant);
+        AuditLogger::log(
+            'PRESIDENCE_CLUB_TRANSFEREE',
+            'membres_bureau_club',
+            $sortant->id,
+            "Club #{$membre->club_id}, mandat #{$membre->mandat_id}, nouvelle présidence : étudiant #{$membre->etudiant_id}",
+            $acteur->id,
         );
+    }
+
+    private function membreActifPourAdhesion(Adhesion $adhesion): ?MembreBureauClub
+    {
+        return MembreBureauClub::where('club_id', $adhesion->club_id)
+            ->where('etudiant_id', $adhesion->etudiant_id)
+            ->where('mandat_id', $adhesion->mandat_id)
+            ->where('est_actif', true)
+            ->first();
+    }
+
+    private function cloturerPosteBureau(MembreBureauClub $membre): void
+    {
+        $membre->update([
+            'est_actif' => false,
+            'date_fin' => max(now()->toDateString(), $membre->date_debut->toDateString()),
+        ]);
+
+        $compte = $membre->etudiant?->utilisateur;
+        if ($compte?->hasRole(Role::BUREAU_CLUB) && ! $this->perimetre->clubDuBureau($compte->id)) {
+            $compte->update(['role_id' => Role::where('code', Role::ETUDIANT)->firstOrFail()->id]);
+        }
     }
 
     public function ajouterOuModifierMembreAde(int $etudiantId, int $posteId): MembreAde
@@ -351,8 +446,7 @@ class ServiceMembres
             return;
         }
 
-        $clubBureau = $this->perimetre->exigerClubDuBureau($acteur->id);
-        if ((int) $clubBureau->id !== $clubId) {
+        if (! $this->perimetre->clubDuBureau($acteur->id, $clubId)) {
             throw new RegleMetierException('Action refusée : vous n’appartenez pas au bureau de ce club.');
         }
     }

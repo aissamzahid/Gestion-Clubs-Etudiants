@@ -438,14 +438,16 @@ class LecturesClubs
 
         $clubsDisponibles = $user->isAdmin()
             ? Club::orderBy('nom')->get(['id', 'nom', 'sigle'])
-            : collect([$this->perimetre->clubDuBureau($user->id)])->filter()->values();
+            : $this->perimetre->clubsDuBureau($user->id);
 
         $clubSelectionne = null;
         if ($user->isAdmin() && $clubIdDemande) {
             $clubSelectionne = Club::with('marraineParrain')->find($clubIdDemande);
-        } elseif ($clubsDisponibles->isNotEmpty()) {
-            $premierId = $clubsDisponibles->first()->id;
-            $clubSelectionne = Club::with('marraineParrain')->find($premierId);
+        } else {
+            $clubId = $user->isAdmin()
+                ? $clubsDisponibles->first()?->id
+                : $this->perimetre->clubDuBureau($user->id, $clubIdDemande)?->id;
+            $clubSelectionne = $clubId ? Club::with('marraineParrain')->find($clubId) : null;
         }
 
         if (! $clubSelectionne) {

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Role;
+use App\Services\Activites\Perimetre;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -72,6 +74,16 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $sharedUser,
             ],
+            'bureauClubs' => function () use ($user, $request) {
+                if (! $user?->hasRole(Role::BUREAU_CLUB)) {
+                    return null;
+                }
+
+                $clubs = app(Perimetre::class)->clubsDuBureau($user->id);
+                $clubActif = $clubs->firstWhere('id', $request->session()->get('club_bureau_actif')) ?? $clubs->first();
+
+                return ['clubs' => $clubs, 'actif' => $clubActif?->id];
+            },
             'notifications' => [
                 'unread_count' => $unreadCount,
                 'items' => $notifications,

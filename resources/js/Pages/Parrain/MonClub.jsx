@@ -190,7 +190,7 @@ export default function MonClub({ clubs = [], demandes = [], bilans = [], membre
                             {/* Bas de la carte : Boutons d'action (seulement si la demande attend l'avis du parrain) */}
                             {!d.peutStatuer ? (
                                 <p className="mt-5 pt-3 border-t border-slate-100 text-xs text-slate-500">
-                                    Étape actuelle : {d.etape}
+                                    Statut du dossier · {d.etape}
                                 </p>
                             ) : (
                             <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-1.5">
@@ -251,7 +251,7 @@ export default function MonClub({ clubs = [], demandes = [], bilans = [], membre
                             </div>
 
                             <div className="mt-4 pt-3 border-t border-slate-100 flex justify-end">
-                                {b.statut === 'À viser' ? (
+                                {b.peutViser ? (
                                     <button
                                         onClick={() => viserBilan(b.id)}
                                         style={{ backgroundColor: '#E1A624' }}
@@ -260,8 +260,8 @@ export default function MonClub({ clubs = [], demandes = [], bilans = [], membre
                                         Viser le bilan
                                     </button>
                                 ) : (
-                                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
-                                        Visé ✓
+                                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${b.statut === 'Visé' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                                        {b.statut}
                                     </span>
                                 )}
                             </div>

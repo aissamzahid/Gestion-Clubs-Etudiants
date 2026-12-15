@@ -3,7 +3,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { User, ShieldCheck, KeyRound, Clock, ScrollText } from 'lucide-react';
 
-export default function Edit({ roleDetails, recentLogs = [] }) {
+export default function Edit({ canEditOwnEmail, roleDetails, recentLogs = [] }) {
     const { auth } = usePage().props;
     const user = auth?.user;
 
@@ -22,9 +22,10 @@ export default function Edit({ roleDetails, recentLogs = [] }) {
 
     const submitProfile = (e) => {
         e.preventDefault();
-        profileForm.patch(route('profile.update'), {
-            preserveScroll: true,
-        });
+        profileForm.transform(({ email, ...informations }) => (
+            canEditOwnEmail ? { ...informations, email } : informations
+        ));
+        profileForm.patch(route('profile.update'), { preserveScroll: true });
     };
 
     const submitPassword = (e) => {
@@ -130,16 +131,24 @@ export default function Edit({ roleDetails, recentLogs = [] }) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label className="block text-xs font-medium text-slate-700 mb-1">
+                            <label htmlFor="profile-email" className="block text-xs font-medium text-slate-700 mb-1">
                                 Adresse e-mail
                             </label>
                             <input
+                                id="profile-email"
                                 type="email"
-                                value={profileForm.data.email}
+                                value={canEditOwnEmail ? profileForm.data.email : (user?.email || '')}
                                 onChange={(e) => profileForm.setData('email', e.target.value)}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-                                required
+                                readOnly={!canEditOwnEmail}
+                                required={canEditOwnEmail}
+                                aria-describedby={canEditOwnEmail ? undefined : 'profile-email-help'}
+                                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 read-only:bg-slate-50"
                             />
+                            {!canEditOwnEmail && (
+                                <p id="profile-email-help" className="mt-1 text-xs text-slate-600">
+                                    Adresse gérée par l’administrateur système.
+                                </p>
+                            )}
                             {profileForm.errors.email && (
                                 <p className="mt-1 text-xs text-rose-600">{profileForm.errors.email}</p>
                             )}

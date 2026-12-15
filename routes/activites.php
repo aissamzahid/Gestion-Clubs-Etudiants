@@ -22,6 +22,7 @@ Route::get('/historique', [ConsultationActiviteController::class, 'historique'])
 // Bureau du club : proposer, suivre, annuler, bilans
 Route::middleware('role:BUREAU_CLUB')->group(function () {
     Route::get('/president/dashboard', [EspacePresidentController::class, 'dashboard'])->name('president.dashboard');
+    Route::post('/president/club-actif', [EspacePresidentController::class, 'selectionnerClub'])->name('president.club.select');
 
     Route::middleware('permission:activites.propose')->group(function () {
         Route::get('/president/nouvelle-activite', [EspacePresidentController::class, 'create'])->name('president.nouvelle-activite');

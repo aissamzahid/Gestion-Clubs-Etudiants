@@ -15,7 +15,7 @@ import {
     Trash2,
 } from 'lucide-react';
 
-export default function Utilisateurs({ users = [], roles = [], kpis = {}, filters = {} }) {
+export default function Utilisateurs({ users = [], roles = [], kpis = {}, filters = {}, bureau = {} }) {
     const { auth } = usePage().props;
     const currentUserId = auth?.user?.id;
 
@@ -33,7 +33,18 @@ export default function Utilisateurs({ users = [], roles = [], kpis = {}, filter
         role_id: roles[0]?.id || '',
         password: '',
         est_actif: true,
+        club_id: '',
+        poste_id: '',
+        mandat_id: bureau.mandat?.id ?? '',
+        presidence_a_remplacer: null,
     });
+
+    const roleBureau = roles.some((role) => role.code === 'BUREAU_CLUB' && String(role.id) === String(form.data.role_id));
+    const posteChoisi = bureau.postes?.find((poste) => String(poste.id) === String(form.data.poste_id));
+    const presidentActuel = posteChoisi?.code === 'PRES' ? bureau.presidents?.[form.data.club_id] : null;
+    const transfert = presidentActuel && !(
+        editingUser && String(presidentActuel.utilisateur_id) === String(editingUser.id)
+    );
 
     const applyFilters = (e) => {
         if (e) e.preventDefault();
@@ -60,11 +71,16 @@ export default function Utilisateurs({ users = [], roles = [], kpis = {}, filter
             role_id: roles.find((r) => r.code === 'ETUDIANT')?.id || roles[0]?.id || '',
             password: '',
             est_actif: true,
+            club_id: '',
+            poste_id: '',
+            mandat_id: bureau.mandat?.id ?? '',
+            presidence_a_remplacer: null,
         });
         setModalOpen(true);
     };
 
     const openEditModal = (u) => {
+        const affectation = u.bureaux?.find((membre) => bureau.clubs?.some((club) => String(club.id) === String(membre.club_id)));
         setEditingUser(u);
         form.clearErrors();
         form.setData({
@@ -75,6 +91,10 @@ export default function Utilisateurs({ users = [], roles = [], kpis = {}, filter
             role_id: u.role_id,
             password: '',
             est_actif: Boolean(u.est_actif),
+            club_id: affectation?.club_id ?? '',
+            poste_id: affectation?.poste_id ?? '',
+            mandat_id: bureau.mandat?.id ?? '',
+            presidence_a_remplacer: null,
         });
         setModalOpen(true);
     };
@@ -229,6 +249,14 @@ export default function Utilisateurs({ users = [], roles = [], kpis = {}, filter
                                                 {u.role?.code}
                                             </span>
                                             <p className="text-[11px] text-slate-500 mt-0.5">{u.role?.libelle}</p>
+                                            {u.bureaux?.map((membre) => (
+                                                <p key={membre.club_id} className="text-xs text-slate-700 mt-1">
+                                                    {membre.club} · {membre.poste}
+                                                </p>
+                                            ))}
+                                            {u.role?.code === 'BUREAU_CLUB' && !u.bureaux?.length && (
+                                                <p className="text-xs text-amber-700 mt-1">Aucun club rattaché pour le mandat courant</p>
+                                            )}
                                         </td>
                                         <td className="py-3.5 px-5 text-xs text-slate-500">
                                             {u.derniere_connexion || 'Jamais connecté'}
@@ -354,7 +382,7 @@ export default function Utilisateurs({ users = [], roles = [], kpis = {}, filter
                             <label className="block text-xs font-medium text-slate-700 mb-1">Rôle</label>
                             <select
                                 value={form.data.role_id}
-                                onChange={(e) => form.setData('role_id', Number(e.target.value))}
+                                onChange={(e) => form.setData({ ...form.data, role_id: Number(e.target.value), presidence_a_remplacer: null })}
                                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
                                 required
                             >
@@ -387,6 +415,62 @@ export default function Utilisateurs({ users = [], roles = [], kpis = {}, filter
                         </div>
                     </div>
 
+                    {roleBureau && (
+                        <fieldset className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
+                            <legend className="px-1 text-xs font-semibold text-slate-800">Affectation au bureau du club</legend>
+                            <p className="text-xs text-slate-600 sm:col-span-2">
+                                {bureau.mandat
+                                    ? `Mandat ${bureau.mandat.libelle}. L’adhésion de l’étudiant au club doit être validée.`
+                                    : 'Activez un mandat dans le contrôle administratif pour attribuer un poste.'}
+                            </p>
+                            <div>
+                                <label htmlFor="bureau-club" className="mb-1 block text-xs font-medium text-slate-700">Club</label>
+                                <select
+                                    id="bureau-club"
+                                    value={form.data.club_id}
+                                    onChange={(e) => {
+                                        const clubId = e.target.value;
+                                        const affectation = editingUser?.bureaux?.find((membre) => String(membre.club_id) === clubId);
+                                        form.setData({ ...form.data, club_id: clubId, poste_id: affectation?.poste_id ?? '', presidence_a_remplacer: null });
+                                    }}
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                                    required
+                                >
+                                    <option value="">Sélectionner le club</option>
+                                    {bureau.clubs?.map((club) => <option key={club.id} value={club.id}>{club.nom} ({club.sigle})</option>)}
+                                </select>
+                                {form.errors.club_id && <p className="mt-1 text-xs text-rose-600">{form.errors.club_id}</p>}
+                            </div>
+                            <div>
+                                <label htmlFor="bureau-poste" className="mb-1 block text-xs font-medium text-slate-700">Poste</label>
+                                <select
+                                    id="bureau-poste"
+                                    value={form.data.poste_id}
+                                    onChange={(e) => form.setData({ ...form.data, poste_id: e.target.value, presidence_a_remplacer: null })}
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                                    required
+                                >
+                                    <option value="">Sélectionner le poste</option>
+                                    {bureau.postes?.map((poste) => <option key={poste.id} value={poste.id}>{poste.libelle}</option>)}
+                                </select>
+                                {form.errors.poste_id && <p className="mt-1 text-xs text-rose-600">{form.errors.poste_id}</p>}
+                            </div>
+                            {form.errors.mandat_id && <p className="text-xs text-rose-600 sm:col-span-2">{form.errors.mandat_id}</p>}
+                            {transfert && (
+                                <label className="flex items-center gap-2 text-xs text-amber-800 sm:col-span-2">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.data.presidence_a_remplacer === presidentActuel.id}
+                                        onChange={(e) => form.setData('presidence_a_remplacer', e.target.checked ? presidentActuel.id : null)}
+                                        className="rounded border-slate-300"
+                                        required
+                                    />
+                                    <span>Confirmer le remplacement de {presidentActuel.nom} à la présidence de ce club</span>
+                                </label>
+                            )}
+                        </fieldset>
+                    )}
+
                     <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                         <input
                             type="checkbox"
@@ -407,7 +491,7 @@ export default function Utilisateurs({ users = [], roles = [], kpis = {}, filter
                         </button>
                         <button
                             type="submit"
-                            disabled={form.processing}
+                            disabled={form.processing || (roleBureau && !bureau.mandat)}
                             className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                         >
                             {editingUser ? 'Enregistrer' : 'Créer le compte'}

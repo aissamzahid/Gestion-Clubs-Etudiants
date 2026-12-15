@@ -9,6 +9,7 @@ function Erreur({ message }) {
 
 export default function NouvelleActivite({ club = null, types = [], salles = [] }) {
     const { data, setData, post, processing, errors } = useForm({
+        club_id: club?.id ?? '',
         titre: '',
         type_activite_id: types[0]?.id ?? '',
         date: '',

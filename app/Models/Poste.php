@@ -9,6 +9,8 @@ class Poste extends Model
 {
     protected $table = 'postes';
 
+    public const PRESIDENT = 'PRES';
+
     public const PORTEE_CLUB = 'CLUB';
     public const PORTEE_ADE = 'ADE';
     public const PORTEE_COMMUN = 'COMMUN';

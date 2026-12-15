@@ -2,6 +2,11 @@
 
 namespace Tests\Feature\Activites;
 
+use App\Models\Adhesion;
+use App\Models\Club;
+use App\Models\Mandat;
+use App\Models\Poste;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Activites\RegleMetierException;
 use App\Services\Activites\ServiceActivites;
@@ -72,6 +77,44 @@ class WorkflowActivitesTest extends TestCase
         ])['id'];
     }
 
+    public function test_un_compte_nomme_peut_soumettre_pour_son_club_et_son_parrain(): void
+    {
+        $etudiant = User::factory()->create(['role_id' => Role::where('code', Role::ETUDIANT)->firstOrFail()->id]);
+        $club = Club::where('sigle', 'ENSET-BOT')->firstOrFail();
+        $admin = $this->user('admin.sgbdr@enset-media.ac.ma');
+
+        $this->actingAs($etudiant)->post('/etudiant/adhesions', ['club_id' => $club->id])->assertSessionHas('success');
+        $adhesion = Adhesion::where('club_id', $club->id)->whereHas('etudiant', fn ($q) => $q->where('utilisateur_id', $etudiant->id))->firstOrFail();
+        $this->actingAs($admin)->post("/president/adhesions/{$adhesion->id}/decider", ['decision' => 'VALIDEE'])->assertSessionHas('success');
+        $this->patch("/admin/utilisateurs/{$etudiant->id}", [
+            'prenom' => $etudiant->prenom,
+            'nom' => $etudiant->nom,
+            'email' => $etudiant->email,
+            'est_actif' => true,
+            'role_id' => Role::where('code', Role::BUREAU_CLUB)->firstOrFail()->id,
+            'club_id' => $club->id,
+            'poste_id' => Poste::where('code', 'VPRES')->firstOrFail()->id,
+            'mandat_id' => Mandat::where('est_courant', true)->firstOrFail()->id,
+        ])->assertSessionHas('success');
+
+        $this->actingAs($etudiant->refresh())->post('/president/activites', [
+            'club_id' => $club->id,
+            'titre' => 'Présentation du club Robotique',
+            'type_activite_id' => 2,
+            'date' => now()->addDays(30)->toDateString(),
+            'heure_debut' => '14:00',
+            'heure_fin' => '17:00',
+            'budget' => 0,
+            'participants' => 20,
+            'description' => 'Présentation des projets robotiques.',
+        ])->assertRedirect('/president/dashboard')->assertSessionHas('success');
+
+        $id = DB::table('activites')->where('club_id', $club->id)->where('soumise_par_id', $etudiant->id)->value('id');
+        $this->assertNotNull($id);
+        $this->assertSame('EN_ATTENTE_PARRAIN', $this->statut($id));
+        $this->assertSame('VALIDEE_PARRAIN', $this->activites->decider($club->marraineParrain->utilisateur, $id, Workflow::ETAPE_1, 'VALIDEE'));
+    }
+
     public function test_proposition_soumise_au_parrain_avec_demande_de_salle(): void
     {
         $id = $this->proposer();
@@ -94,7 +137,10 @@ class WorkflowActivitesTest extends TestCase
         $id = $this->proposer();
 
         $this->assertSame('VALIDEE_PARRAIN', $this->activites->decider($this->user('n.benmoussa@enset-media.ac.ma'), $id, Workflow::ETAPE_1, 'VALIDEE'));
-        $this->assertSame('AVIS_ADE_ENVOYE', $this->activites->decider($this->user('ade.president@enset-media.ac.ma'), $id, Workflow::ETAPE_2, 'AVISE'));
+        $ade = $this->user('ade.president@enset-media.ac.ma');
+        $this->actingAs($ade)->post("/ade/activites/{$id}/avis", ['decision' => 'REFUSEE'])
+            ->assertSessionHasErrors('decision');
+        $this->assertSame('AVIS_ADE_ENVOYE', $this->activites->decider($ade, $id, Workflow::ETAPE_2, 'AVISE'));
         $this->assertSame('TRANSMISE_VICE_DIRECTEUR', $this->activites->decider($this->user('resp.parauniv@enset-media.ac.ma'), $id, Workflow::ETAPE_3, 'VALIDEE', null, 'BOITE-TEST'));
 
         $vd = $this->user('vd.vie.etudiante@enset-media.ac.ma');
@@ -109,7 +155,12 @@ class WorkflowActivitesTest extends TestCase
         }
 
         $this->reservations->confirmer($vd, $reservation);
-        $this->assertSame('TRANSMISE_VICE_DIRECTEUR', $this->activites->decider($vd, $id, Workflow::ETAPE_4_VD, 'VALIDEE'));
+        $this->actingAs($this->user('admin.sgbdr@enset-media.ac.ma'))
+            ->post("/vie-estudiantine/activites/{$id}/decision", ['etape' => Workflow::ETAPE_4_VD, 'decision' => 'VALIDEE'])
+            ->assertForbidden();
+        $this->actingAs($vd)->post("/vie-estudiantine/activites/{$id}/decision", ['decision' => 'VALIDEE'])
+            ->assertSessionHas('success', 'Votre visa a été enregistré. Le dossier attend le second visa.');
+        $this->assertSame('TRANSMISE_VICE_DIRECTEUR', $this->statut($id));
         $this->assertSame('VALIDEE_DEFINITIVE', $this->activites->decider($this->user('sg@enset-media.ac.ma'), $id, Workflow::ETAPE_4_SG, 'VALIDEE'));
 
         $this->assertSame(5, (int) DB::selectOne('SELECT COUNT(*) AS n FROM validations_activite WHERE activite_id = ?', [$id])->n);

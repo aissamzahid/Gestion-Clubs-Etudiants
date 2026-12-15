@@ -30,15 +30,15 @@ class ServiceActivites
      * Crée la demande (BROUILLON), la soumet au Parrain (EN_ATTENTE_PARRAIN)
      * et enregistre la demande de salle éventuelle.
      *
-     * @param array{type_activite_id:int, titre:string, description:string, objectif:?string,
+     * @param array{club_id?:?int, type_activite_id:int, titre:string, description:string, objectif:?string,
      *              date_debut:string, date_fin:string, nb_participants_estime:int, budget_estime:float,
      *              salle_id:?int, logistique:?string} $d
      * @return array{id:int, code:string, avertissement:?string}
      */
     public function proposer(User $user, array $d): array
     {
-        $club = $this->perimetre->exigerClubDuBureau($user->id);
-        $mandatId = $this->perimetre->mandatCourantId();
+        $club = $this->perimetre->exigerClubDuBureau($user->id, $d['club_id'] ?? null);
+        $mandatId = (int) $club->mandat_id;
 
         if ($d['date_fin'] <= $d['date_debut']) {
             throw new RegleMetierException('L’heure de fin doit être après l’heure de début.');
@@ -159,13 +159,9 @@ class ServiceActivites
         });
     }
 
-    /** Qui peut statuer à quelle étape (l'ADMIN peut tout faire) */
+    /** Contrôle le rôle institutionnel chargé de chaque étape. */
     private function autoriserEtape(User $user, string $etape, int $clubId): void
     {
-        if ($user->isAdmin()) {
-            return;
-        }
-
         $ok = match ($etape) {
             Workflow::ETAPE_1 => $user->hasRole(Role::MARRAINE_PARRAIN)
                 && in_array($clubId, $this->perimetre->clubsDuParrain($user->id), true),
@@ -289,11 +285,8 @@ class ServiceActivites
             [$activiteId]
         ) ?? throw new RegleMetierException('Activité introuvable.');
 
-        if (! $user->isAdmin()) {
-            $club = $this->perimetre->clubDuBureau($user->id);
-            if (! $club || (int) $club->id !== (int) $a->club_id) {
-                throw new RegleMetierException('Cette activité appartient à un autre club.');
-            }
+        if (! $user->isAdmin() && ! $this->perimetre->clubDuBureau($user->id, (int) $a->club_id)) {
+            throw new RegleMetierException('Cette activité appartient à un autre club.');
         }
 
         return $a;

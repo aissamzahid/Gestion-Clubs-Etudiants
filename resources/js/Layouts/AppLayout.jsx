@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 
 export default function AppLayout({ children, title = 'Tableau de bord', breadcrumbs = [] }) {
-    const { auth, notifications, flash } = usePage().props;
+    const { auth, bureauClubs, notifications, flash } = usePage().props;
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
 
@@ -43,7 +43,7 @@ export default function AppLayout({ children, title = 'Tableau de bord', breadcr
             { name: 'Journal d\'Audit', href: '/admin/journal-audit', icon: ScrollText, perm: 'audit.view' },
             { name: 'Gestion des Salles', href: '/administration/salles', icon: Building2 },
             { name: 'Contrôle & Éditions', href: '/administration/controle', icon: ShieldCheck },
-            { name: 'Validation Finale', href: '/vie-estudiantine/validation', icon: CheckCircle },
+            { name: 'Suivi des dossiers', href: '/vie-estudiantine/validation', icon: CheckCircle },
         ],
         ETUDIANT: [
             { name: 'Mes Clubs', href: '/etudiant/mes-clubs', icon: Award },
@@ -56,27 +56,27 @@ export default function AppLayout({ children, title = 'Tableau de bord', breadcr
             { name: 'Mes Clubs', href: '/etudiant/mes-clubs', icon: Award },
         ],
         MARRAINE_PARRAIN: [
-            { name: 'Mon Club (Étape 1)', href: '/parrain/mon-club', icon: Award, perm: 'activites.valider_1' },
+            { name: 'Mon Club', href: '/parrain/mon-club', icon: Award, perm: 'activites.valider_1' },
         ],
         MEMBRE_ADE: [
-            { name: 'Coordination & Avis (Étape 2)', href: '/ade/coordination', icon: CheckCircle, perm: 'activites.aviser_2' },
+            { name: 'Coordination & Avis', href: '/ade/coordination', icon: CheckCircle, perm: 'activites.aviser_2' },
             { name: 'Bureau ADE', href: '/ade/bureau', icon: Users },
             { name: 'Mes Clubs', href: '/etudiant/mes-clubs', icon: Award },
         ],
         RESPONSABLE_VIE_ESTUDIANTINE: [
-            { name: 'Validation & Boîte (Étape 3)', href: '/vie-estudiantine/validation', icon: CheckCircle },
+            { name: 'Dépôt des dossiers', href: '/vie-estudiantine/validation', icon: CheckCircle },
             { name: 'Gestion des Salles', href: '/administration/salles', icon: Building2, perm: 'salles.reserver' },
             { name: 'Contrôle & Éditions', href: '/administration/controle', icon: ShieldCheck },
             { name: 'Historique & Archives', href: '/vie-estudiantine/historique', icon: History },
         ],
         VICE_DIRECTEUR: [
-            { name: 'Gestion des Salles (Étape 4)', href: '/administration/salles', icon: Building2, perm: 'salles.reserver' },
-            { name: 'Validation Finale (Étape 4)', href: '/vie-estudiantine/validation', icon: CheckCircle },
+            { name: 'Réservations de salles', href: '/administration/salles', icon: Building2, perm: 'salles.reserver' },
+            { name: 'Visa du Vice-Directeur', href: '/vie-estudiantine/validation', icon: CheckCircle },
             { name: 'Contrôle & Éditions', href: '/administration/controle', icon: ShieldCheck },
             { name: 'Historique & Archives', href: '/vie-estudiantine/historique', icon: History },
         ],
         SECRETAIRE_GENERALE: [
-            { name: 'Validation Finale (Étape 4)', href: '/vie-estudiantine/validation', icon: CheckCircle },
+            { name: 'Visa de la Secrétaire Générale', href: '/vie-estudiantine/validation', icon: CheckCircle },
             { name: 'Contrôle & Éditions', href: '/administration/controle', icon: ShieldCheck },
             { name: 'Historique & Archives', href: '/vie-estudiantine/historique', icon: History },
         ],
@@ -292,6 +292,16 @@ export default function AppLayout({ children, title = 'Tableau de bord', breadcr
                     </div>
 
                     <div className="flex items-center gap-3">
+                        {bureauClubs?.clubs?.length > 1 && (
+                            <select
+                                aria-label="Club du bureau actif"
+                                value={bureauClubs.actif}
+                                onChange={(e) => router.post('/president/club-actif', { club_id: e.target.value }, { preserveScroll: true, preserveState: false })}
+                                className="max-w-36 rounded-lg border-slate-200 bg-white py-1.5 pl-2 text-xs font-medium text-slate-700"
+                            >
+                                {bureauClubs.clubs.map((club) => <option key={club.id} value={club.id}>{club.sigle} · {club.poste}</option>)}
+                            </select>
+                        )}
                         {/* Barre de recherche */}
                         <div className="relative hidden md:block w-64">
                             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />

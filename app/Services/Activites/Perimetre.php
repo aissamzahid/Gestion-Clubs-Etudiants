@@ -2,6 +2,7 @@
 
 namespace App\Services\Activites;
 
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,27 +23,38 @@ class Perimetre
         return (int) $id;
     }
 
-    /** Club dont l'utilisateur est membre actif du bureau pour le mandat courant */
-    public function clubDuBureau(int $utilisateurId): ?object
+    /** @return Collection<int, object> */
+    public function clubsDuBureau(int $utilisateurId): Collection
     {
-        return DB::selectOne(
-            'SELECT c.id, c.nom, c.sigle, p.libelle AS poste
+        return collect(DB::select(
+            'SELECT c.id, c.nom, c.sigle, p.libelle AS poste, m.id AS mandat_id
                FROM etudiants e
                JOIN membres_bureau_club mbc ON mbc.etudiant_id = e.id AND mbc.est_actif = 1
                JOIN mandats m ON m.id = mbc.mandat_id AND m.est_courant = 1
                JOIN clubs c ON c.id = mbc.club_id
                JOIN postes p ON p.id = mbc.poste_id
               WHERE e.utilisateur_id = ?
-              ORDER BY p.niveau_hierarchique
-              LIMIT 1',
+              ORDER BY p.niveau_hierarchique, c.id',
             [$utilisateurId]
-        );
+        ));
     }
 
-    public function exigerClubDuBureau(int $utilisateurId): object
+    public function clubDuBureau(int $utilisateurId, ?int $clubId = null): ?object
     {
-        return $this->clubDuBureau($utilisateurId)
-            ?? throw new RegleMetierException('Votre compte n’est rattaché au bureau d’aucun club pour le mandat courant.');
+        $clubs = $this->clubsDuBureau($utilisateurId);
+        if ($clubId !== null) {
+            return $clubs->firstWhere('id', $clubId);
+        }
+
+        $clubActif = request()->hasSession() ? request()->session()->get('club_bureau_actif') : null;
+
+        return $clubs->firstWhere('id', $clubActif) ?? $clubs->first();
+    }
+
+    public function exigerClubDuBureau(int $utilisateurId, ?int $clubId = null): object
+    {
+        return $this->clubDuBureau($utilisateurId, $clubId)
+            ?? throw new RegleMetierException('Votre compte ne dispose pas d’une affectation de bureau active pour ce club et ce mandat.');
     }
 
     /** @return list<int> Identifiants des clubs encadrés par ce parrain / cette marraine */

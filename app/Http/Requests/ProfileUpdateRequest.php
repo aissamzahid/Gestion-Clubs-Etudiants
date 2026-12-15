@@ -21,7 +21,8 @@ class ProfileUpdateRequest extends FormRequest
             'telephone' => ['nullable', 'string', 'max:25'],
             'photo_url' => ['nullable', 'string', 'max:255'],
             'email' => [
-                'required',
+                Rule::requiredIf($this->user()->canEditOwnEmail()),
+                'filled',
                 'string',
                 'lowercase',
                 'email',

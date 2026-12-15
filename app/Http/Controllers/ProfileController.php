@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\JournalAudit;
+use App\Models\User;
 use App\Support\AuditLogger;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,6 +29,7 @@ class ProfileController extends Controller
             ->get(['id', 'action', 'table_cible', 'details', 'adresse_ip', 'created_at']);
 
         return Inertia::render('Profile/Edit', [
+            'canEditOwnEmail' => $user->canEditOwnEmail(),
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
             'roleDetails' => $user->role ? [
@@ -44,7 +48,6 @@ class ProfileController extends Controller
 
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $user = $request->user();
         $validated = $request->validated();
 
         $nom = $validated['nom'] ?? null;
@@ -56,28 +59,35 @@ class ProfileController extends Controller
             $nom ??= $parts[1] ?? $parts[0];
         }
 
-        $user->fill([
-            'nom' => $nom ?? $user->nom,
-            'prenom' => $prenom ?? $user->prenom,
-            'email' => $validated['email'],
-            'telephone' => array_key_exists('telephone', $validated) ? $validated['telephone'] : $user->telephone,
-            'photo_url' => array_key_exists('photo_url', $validated) ? $validated['photo_url'] : $user->photo_url,
-        ]);
+        DB::transaction(function () use ($request, $validated, $nom, $prenom) {
+            $user = User::lockForUpdate()->findOrFail($request->user()->id);
+            $user->fill([
+                'nom' => $nom ?? $user->nom,
+                'prenom' => $prenom ?? $user->prenom,
+                'email' => $validated['email'] ?? $user->email,
+                'telephone' => array_key_exists('telephone', $validated) ? $validated['telephone'] : $user->telephone,
+                'photo_url' => array_key_exists('photo_url', $validated) ? $validated['photo_url'] : $user->photo_url,
+            ]);
 
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
+            if ($user->isDirty('email')) {
+                if (! $user->canEditOwnEmail()) {
+                    throw ValidationException::withMessages(['email' => 'Seul l’administrateur système peut modifier l’adresse de ce compte.']);
+                }
 
-        $user->save();
+                $user->email_verified_at = null;
+            }
 
-        AuditLogger::log(
-            action: 'PROFIL_MODIFIE',
-            tableCible: 'utilisateurs',
-            enregistrementId: $user->id,
-            details: "Mise à jour du profil ({$user->email})",
-            utilisateurId: $user->id,
-            request: $request
-        );
+            $user->save();
+
+            AuditLogger::log(
+                action: 'PROFIL_MODIFIE',
+                tableCible: 'utilisateurs',
+                enregistrementId: $user->id,
+                details: "Mise à jour du profil ({$user->email})",
+                utilisateurId: $user->id,
+                request: $request
+            );
+        });
 
         return Redirect::route('profile.edit')->with('success', 'Profil mis à jour avec succès.');
     }

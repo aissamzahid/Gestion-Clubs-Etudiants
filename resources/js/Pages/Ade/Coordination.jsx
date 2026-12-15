@@ -7,7 +7,6 @@ import {
     Users,
     Check,
     X,
-    Edit3,
     AlertTriangle,
     CheckCircle2,
     Clock,
@@ -15,12 +14,6 @@ import {
     Wallet,
     Package
 } from 'lucide-react';
-
-const DECISIONS = {
-    'Validée ADE': 'AVISE',
-    'Report demandé': 'A_REVOIR',
-    'Refusée': 'REFUSEE',
-};
 
 export default function Coordination({ activites = [] }) {
     // Activité sélectionnée pour l'affichage complet via l'icône œil
@@ -33,18 +26,12 @@ export default function Coordination({ activites = [] }) {
         setAvisSaisis({ ...avisSaisis, [id]: valeur });
     };
 
-    const traiterActivite = (id, nouveauStatut) => {
+    const traiterActivite = (id) => {
         const texteSaisi = (avisSaisis[id] || '').trim();
 
-        if ((nouveauStatut === 'Report demandé' || nouveauStatut === 'Refusée') && !texteSaisi) {
-            alert('Veuillez écrire votre avis ou le motif dans la zone de texte avant de continuer.');
-            return;
-        }
-
-        // Étape 2 du workflow : avis de l'ADE
         router.post(
             `/ade/activites/${id}/avis`,
-            { decision: DECISIONS[nouveauStatut], commentaire: texteSaisi },
+            { decision: 'AVISE', commentaire: texteSaisi },
             {
                 preserveScroll: true,
                 onSuccess: () => setAvisSaisis({ ...avisSaisis, [id]: '' }),
@@ -71,7 +58,7 @@ export default function Coordination({ activites = [] }) {
                     Coordination Inter-Clubs & Avis ADE
                 </h1>
                 <p className="text-sm text-slate-500 mt-1">
-                    Consultez le dossier complet de chaque activité, vérifiez les dates et rédigez l’avis de l’ADE.
+                    Consultez les dossiers visés par les parrains, vérifiez les dates et accusez réception. Vous pouvez joindre une observation.
                 </p>
             </div>
 
@@ -102,9 +89,9 @@ export default function Coordination({ activites = [] }) {
 
                 <div className="bg-white rounded-xl border border-slate-200 p-5 flex items-center justify-between">
                     <div>
-                        <p className="text-xs text-slate-500">Activités visées ADE</p>
+                        <p className="text-xs text-slate-500">Réceptions confirmées</p>
                         <p className="text-2xl font-bold text-slate-900 mt-1">
-                            {activites.filter((a) => a.statut === 'Validée ADE').length}
+                            {activites.filter((a) => a.statut === 'ADE informée').length}
                         </p>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -130,7 +117,7 @@ export default function Coordination({ activites = [] }) {
                                 <div className="flex items-center gap-2">
                                     <span
                                         className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                                            act.statut === 'Validée ADE'
+                                            act.statut === 'ADE informée'
                                                 ? 'bg-emerald-50 text-emerald-700'
                                                 : act.statut === 'Refusée'
                                                 ? 'bg-rose-50 text-rose-700'
@@ -208,32 +195,14 @@ export default function Coordination({ activites = [] }) {
                             )}
                         </div>
 
-                        {/* Boutons d'action ADE (uniquement pour les demandes en attente d'avis) */}
                         {act.peutStatuer && (
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2">
+                        <div className="mt-4 pt-3 border-t border-slate-100">
                             <button
                                 type="button"
-                                onClick={() => traiterActivite(act.id, 'Refusée')}
-                                className="flex-1 py-2 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"
+                                onClick={() => traiterActivite(act.id)}
+                                className="w-full py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"
                             >
-                                <X className="w-3.5 h-3.5" /> Refuser
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => traiterActivite(act.id, 'Report demandé')}
-                                style={{ backgroundColor: '#E1A624' }}
-                                className="flex-1 py-2 px-2.5 rounded-lg hover:opacity-90 text-white text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"
-                            >
-                                <Edit3 className="w-3.5 h-3.5" /> Reporter
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => traiterActivite(act.id, 'Validée ADE')}
-                                className="flex-1 py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"
-                            >
-                                <Check className="w-3.5 h-3.5" /> Valider
+                                <Check className="w-3.5 h-3.5" /> Accuser réception
                             </button>
                         </div>
                         )}
@@ -324,7 +293,7 @@ export default function Coordination({ activites = [] }) {
 
                             <div>
                                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                                    Validation étape précédente
+                                    Visa du parrain ou de la marraine
                                 </h3>
                                 <p className="text-emerald-800 bg-emerald-50 p-3 rounded-xl border border-emerald-200 text-xs font-medium">
                                     ✓ {activiteDetails.parrain}
